@@ -1,3 +1,4 @@
+import Button from "../components/ui/Button";
 import { useState } from "react";
 import { assets } from "../assets/asset"
 import { Headset, BadgeCheck, Handshake, Clock, Send, ChevronDown } from "lucide-react";
@@ -112,7 +113,7 @@ const Contact = () => {
       {/* Help */}
       
       <div className="space-y-2">
-        <h2 className="text-2xl sm:text-3xl text-gray-900 font-bold">How can we help?</h2>
+        <h2 className="text-2xl sm:text-3xl text-gray-900 font-bold font-heading">How can we help?</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-8">
           {help.map((item, index) => (
             <div key={index} className="bg-white/45 p-6 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition">
@@ -121,7 +122,7 @@ const Contact = () => {
                   <item.icon className="text-amber-500" size={32} />
                 </div>
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-2">{item.title}</h3>
+              <h3 className="text-xl font-bold text-gray-900 mb-2 font-heading">{item.title}</h3>
               <p className="text-gray-600 mb-4">{item.description}</p>
               <div className="space-y-2">
                 <p className="text-sm text-gray-500">
@@ -140,7 +141,7 @@ const Contact = () => {
       <div className="mt-16 bg-gray-50 rounded-2xl p-6 sm:p-10">
 
         {/* Heading */}
-        <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
+        <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 font-heading">
           Send us a message
         </h2>
 
@@ -227,12 +228,9 @@ const Contact = () => {
 
 
               {/* Button */}
-              <button
-                type="submit"
-                className="flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-white px-8 py-3 rounded-lg font-semibold transition w-full"
-              >
+              <Button type="submit" fullWidth>
                 Send Message <Send className="-rotate-360" size={18} />
-              </button>
+              </Button>
 
             </form>
           </div>
@@ -245,7 +243,7 @@ const Contact = () => {
               <Clock className="text-amber-600" size={28} />
             </div>
 
-            <h3 className="mt-5 text-xl font-bold text-gray-900">
+            <h3 className="mt-5 text-xl font-bold text-gray-900 font-heading">
               We Usually Respond
               <br />
               Within 24 Hours
@@ -266,7 +264,7 @@ const Contact = () => {
       {/* FAQ */}
       <div className="mt-16">
 
-        <h2 className="text-2xl sm:text-3xl font-bold">
+        <h2 className="text-2xl sm:text-3xl font-bold font-heading">
           Frequently Asked Questions
         </h2>
         <hr className="my-4 w-16 h-1 bg-amber-400 border-0 rounded-full" />
