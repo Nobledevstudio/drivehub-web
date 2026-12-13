@@ -1,10 +1,18 @@
-import { carData } from "../data/carData"
+import type { CarItem } from "../data/carData"
 import Car from "./Car"
+import CarGridSkeleton from "./CarGridSkeleton"
 
+interface HotDealsProps {
+  cars: CarItem[]
+  loading: boolean
+}
 
-const HotDeals = () => {
+const HotDeals = ({ cars, loading }: HotDealsProps) => {
 
-     const isHotDeal  = carData.filter(car => car.isHotDeal)
+     const isHotDeal  = cars
+
+     // No deals to show: leave the section out rather than show an empty heading.
+     if (!loading && isHotDeal.length === 0) return null
 
   return (
     <section className='w-full py-20 lg:py-28'>
@@ -18,11 +26,13 @@ const HotDeals = () => {
             Unbeatable offers on top cars — grab them before they're gone!
           </p>
         </div>
+         {loading ? <CarGridSkeleton /> : (
          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {isHotDeal.map((car)=>(
               <Car key={car._id} car={car}/>
             ))}
         </div>
+         )}
      </section>   
   )
 }
