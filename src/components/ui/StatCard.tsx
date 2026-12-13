@@ -9,7 +9,7 @@ const StatCard = ({ title, value, icon: Icon }: StatCardProps) => {
   return (
     <div className="mt-2 bg-white rounded-xl shadow-sm border-2 border-gray-200 p-6 flex items-center justify-between hover:shadow-md transition-shadow">
       <div>
-        <h1 className="text-md font-semibold text-gray-600">{title}</h1>
+        <h1 className="text-base font-semibold text-gray-600">{title}</h1>
         <h2 className="text-3xl font-bold mt-2">{value}</h2>
       </div>
 
