@@ -1,351 +1,200 @@
-import { Link, useParams } from "react-router-dom"
-import { carData } from "../data/carData";
-import {
-    ArrowRight,
-    BadgeCheck,
-    Building2,
-    Calendar,
-    CalendarX2,
-    Car,
-    CreditCard,
-    Fuel,
-    Headset,
-    InfoIcon,
-    Lock,
-    MapPin,
-    NotebookIcon,
-    NotebookText,
-    Receipt,
-    ShieldCheck
-} from "lucide-react";
-
+import { useState, type ReactNode } from "react";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Calendar, Car, ClipboardCheck, Fuel, Lock, MapPin, Settings, ShieldCheck, Store, Users } from "lucide-react";
+import Button from "../components/ui/Button";
 import BookingDate from "../components/BookingDate";
-import PriceToggle from "../components/PriceToggle";
+import CarLoadFallback from "../components/CarLoadFallback";
+import { useCar } from "../hooks/useCar";
+import { capitalize, formatNaira } from "../utils/carFilters";
+import { rentalDays, type RentalDraft } from "../utils/rental";
 
-interface boookingStatsProps {
-    icon: React.ElementType
-    title: string,
-    subtitle: string
+/** "2027-01-12" → "12 Jan 2027", read as a calendar day so it never shifts by timezone. */
+const day = (value: string) => new Date(value + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const plural = (days: number) => days + (days === 1 ? " day" : " days");
+
+function Section({ step, title, hint, children }: { step: number; title: string; hint?: string; children: ReactNode }) {
+    return (
+        <section className="border-t border-gray-200 p-5 first:border-t-0 sm:p-6" aria-labelledby={`booking-step-${step}`}>
+            <div className="mb-4 flex items-start gap-3">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-amber-50 text-sm font-semibold text-brand-text">{step}</span>
+                <div>
+                    <h2 id={`booking-step-${step}`} className="font-semibold text-gray-900">{title}</h2>
+                    {hint && <p className="mt-0.5 text-sm text-gray-500">{hint}</p>}
+                </div>
+            </div>
+            {children}
+        </section>
+    );
 }
 
 const CarBooking = () => {
-
-    const bookingStats: boookingStatsProps[] = [
-        { icon: Headset, title: "24/7 Customer Support", subtitle: "We are here to help anytime" },
-        { icon: BadgeCheck, title: "Verified Dealers", subtitle: "All Dealers are verified" },
-        { icon: CalendarX2, title: "Easy Cancellation", subtitle: "Cancel or Modify your booking easily" }
-    ]
-
     const { id } = useParams();
-    const bookingCar = carData.find((c) => c._id === id);
+    const navigate = useNavigate();
+    const location = useLocation();
+    const [draft, setDraft] = useState<RentalDraft>(location.state?.draft ?? {
+        startDate: "", endDate: "", note: "", insurance: false, pickup: "",
+    });
+    const [customPickup, setCustomPickup] = useState(Boolean(draft.pickup));
+    const { car, state, reload } = useCar(id);
 
-    if (!bookingCar) return <div>Car not found</div>;
+    if (state !== "ready" || !car) {
+        return <CarLoadFallback state={state === "ready" ? "not-found" : state} onRetry={reload} />;
+    }
+
+    const rate = car.pricing?.rent ?? 0;
+    if (car.status !== "available" || car.listingType !== "rent" || rate <= 0) {
+        return <Navigate to={`/car/${id}`} replace />;
+    }
+
+    const title = `${car.brand} ${car.model ?? ""}`.trim();
+    const days = rentalDays(draft.startDate, draft.endDate);
+    const subtotal = days ? formatNaira(rate * days) : null;
+    const dealerName = typeof car.dealer === "object" && car.dealer ? car.dealer.name : undefined;
+    const image = car.images?.find(item => item?.url)?.url;
+    const specs = [
+        { label: "Year", value: car.year, Icon: Calendar },
+        { label: "Fuel", value: car.fuel && capitalize(car.fuel), Icon: Fuel },
+        { label: "Transmission", value: car.transmission && capitalize(car.transmission), Icon: Settings },
+        { label: "Seats", value: car.seats && `${car.seats} seats`, Icon: Users },
+    ].filter(spec => spec.value);
+    const review = () => navigate(`/car/${id}/book/checkout`, { state: { draft: { ...draft, pickup: draft.pickup.trim() }, rate, carId: id } });
+    const radio = "flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3 text-sm has-checked:border-amber-500 has-checked:bg-amber-50 has-focus-visible:ring-2 has-focus-visible:ring-amber-400";
 
     return (
-        <section className="max-w-7xl mx-auto px-4 py-10">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <section className="mx-auto max-w-7xl px-4 pt-8 pb-32 lg:pb-12">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <Link to={`/car/${id}`} className="inline-flex items-center gap-2 rounded-md text-sm font-medium text-gray-600 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-amber-400">
+                    <ArrowLeft size={16} /><span className="wrap-anywhere">Back to {title}</span>
+                </Link>
+                <ol className="flex items-center gap-2 text-sm" aria-label="Booking steps">
+                    <li aria-current="step" className="flex items-center gap-2 font-semibold text-gray-900">
+                        <span className="grid size-6 place-items-center rounded-full bg-brand text-xs text-on-brand">1</span>Trip details
+                    </li>
+                    <li aria-hidden="true" className="h-px w-6 bg-gray-300" />
+                    <li className="flex items-center gap-2 text-gray-500">
+                        <span className="grid size-6 place-items-center rounded-full border border-gray-300 text-xs">2</span>Review
+                    </li>
+                </ol>
+            </div>
 
-                {/* LEFT SIDE */}
-                <div className="lg:col-span-2 space-y-6">
+            <h1 className="mt-6 font-heading text-3xl font-bold">Book your rental</h1>
+            <p className="mt-1 text-gray-500">Choose your dates and pickup. The dealer confirms your request before anything is charged.</p>
 
-                    {/* CAR CARD */}
-                    <div className="border border-gray-200 rounded-2xl p-4 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-
-                        {/* LEFT SIDE */}
-                        <div className="flex flex-col sm:flex-row gap-4 w-full">
-
-                            {/* IMAGE */}
-                            <div className="w-full sm:w-40 md:w-48 lg:w-52 aspect-16/10 shrink-0">
-                                <img
-                                    src={bookingCar.images?.[0].url || "https://placehold.co/600x400" }
-                                    alt={bookingCar.brand}
-                                    className="w-full h-full object-cover rounded-xl"
-                                />
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+                <div className="min-w-0 lg:col-span-2">
+                    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+                        {/* Vehicle */}
+                        <div className="flex flex-col gap-4 bg-gray-50 p-5 sm:flex-row sm:items-center sm:p-6">
+                            <div className="relative grid aspect-16/10 w-full shrink-0 place-items-center overflow-hidden rounded-xl bg-gray-100 text-gray-400 sm:w-44">
+                                <Car size={32} />
+                                {image && <img src={image} alt={title} className="absolute inset-0 size-full object-cover" onError={e => { e.currentTarget.hidden = true; }} />}
                             </div>
-
-                            {/* INFO */}
-                            <div className="flex flex-col justify-between gap-2">
-
-                                <div className="flex flex-col gap-1">
-                                    <h2 className="text-xl md:text-3xl lg:text-4xl font-semibold leading-tight">
-                                        {bookingCar.brand}
-                                    </h2>
-
-                                    <p className="text-sm text-gray-500">
-                                        by Luxury Wheels Dealer
-                                    </p>
-                                </div>
-
-                                <div className="flex flex-wrap gap-3 text-sm text-gray-600 mt-2">
-
-                                    <p className="flex gap-2 items-center">
-                                        <Fuel className="w-4 h-4" />
-                                        {bookingCar.year}
-                                    </p>
-
-                                    <p className="flex gap-2 items-center">
-                                        <Fuel className="w-4 h-4" />
-                                        {bookingCar.fuel}
-                                    </p>
-
-                                    <p className="flex gap-2 items-center">
-                                        <Fuel className="w-4 h-4" />
-                                        {bookingCar.seats}
-                                    </p>
-
-                                    <p className="flex gap-2 items-center">
-                                        <Fuel className="w-4 h-4" />
-                                        {bookingCar.transmission}
-                                    </p>
-
-                                </div>
-
+                            <div className="min-w-0 flex-1">
+                                <h2 className="font-heading text-xl font-semibold wrap-anywhere">{title}</h2>
+                                {dealerName && <p className="mt-1 flex items-center gap-1.5 text-sm text-gray-500"><Store size={14} />Listed by {dealerName}</p>}
+                                {specs.length > 0 && (
+                                    <ul className="mt-3 flex flex-wrap gap-2 text-xs text-gray-700">
+                                        {specs.map(({ label, value, Icon }) => (
+                                            <li key={label} className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 ring-1 ring-gray-200">
+                                                <Icon size={13} className="text-gray-500" aria-hidden="true" /><span className="sr-only">{label}: </span>{value}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
                             </div>
-                        </div>
-
-                        {/* PRICE */}
-                        <div className="w-full lg:w-auto flex lg:block justify-start lg:justify-end">
-
-                            {bookingCar?.pricing?.buy ? (
-                                <h2 className="text-amber-500 text-2xl font-semibold whitespace-nowrap">
-                                    ₦{bookingCar.pricing.buy.toLocaleString()}
-                                </h2>
-                            ) : (
-                                <h2 className="text-amber-500 text-2xl font-semibold whitespace-nowrap">
-                                    ₦{bookingCar.pricing?.rent?.toLocaleString()}
-                                    <br />
-                                    <span className="text-xs text-black">/ Per Day</span>
-                                </h2>
-                            )}
-
-                        </div>
-
-                    </div>
-
-                    {/* DATE CARD */}
-                    <div className="border border-gray-200 rounded-2xl p-4 space-y-4">
-                        <div className="flex items-start gap-4">
-                            <Calendar size={30} className="text-amber-500" />
-                            <div>
-                                <h3 className="font-semibold">Select Booking Date</h3>
-                                <p className="text-sm text-gray-500">
-                                    Choose your start date and end date
-                                </p>
-                            </div>
-                        </div>
-                        <BookingDate />
-                    </div>
-
-                    {/* ADDITIONAL OPTIONS FIX */}
-                    <div className="border border-gray-200 rounded-2xl p-4 space-y-4">
-
-                        <div className="flex items-center gap-3">
-                            <InfoIcon />
-                            <h3 className="font-semibold text-md">
-                                Additional Options <span className="font-sm font-light">(Optional)</span>
-                            </h3>
-                        </div>
-
-                        {/* FIX: grid instead of flex */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-
-                            {/* PICKUP */}
-                            <div className="w-full border border-gray-300 rounded-md p-3 flex flex-col gap-3">
-                                <label className="text-sm font-medium text-gray-700">
-                                    Pick Up Location
-                                </label>
-
-                                <div className="flex items-center gap-2">
-                                    <MapPin className="w-5 h-5 text-amber-500 shrink-0" />
-
-                                    <select className="w-full outline-none bg-transparent text-sm text-gray-700 min-w-0">
-                                        <option>Select Pick Up Location</option>
-                                        <option value="lagos">Lagos</option>
-                                        <option value="abuja">Abuja</option>
-                                        <option value="port-harcourt">Port Harcourt</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            {/* NOTE */}
-                            <div className="w-full border border-gray-300 rounded-md p-3 flex flex-col gap-3">
-                                <label className="text-sm font-medium text-gray-700">
-                                    Note to Dealer
-                                </label>
-
-                                <div className="flex items-center gap-2">
-                                    <NotebookIcon className="w-5 h-5 text-amber-500 shrink-0" />
-
-                                    <input
-                                        type="text"
-                                        placeholder="Write a Note(Optional)"
-                                        className="w-full outline-none bg-transparent text-sm text-gray-700 min-w-0"
-                                    />
-                                </div>
-                            </div>
-
-                            {/* INSURANCE */}
-                            <div className="w-full border border-gray-300 rounded-md p-3 flex flex-col gap-3">
-
-                                <div className="flex items-center justify-between">
-
-                                    <div className="flex items-center gap-2">
-                                        <ShieldCheck className="w-5 h-5 text-amber-500 shrink-0" />
-
-                                        <div className="flex flex-col">
-                                            <h3 className="text-sm font-medium text-gray-700">
-                                                Add Insurance
-                                            </h3>
-                                            <p className="text-xs text-gray-500">
-                                                Protect your trip
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <PriceToggle />
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                {/* RIGHT SIDE */}
-                <div className="lg:col-span-1 lg:sticky lg:top-10 h-fit">
-
-                    {/* SUMMARY */}
-                    <div className="border border-gray-200 rounded-2xl p-5 space-y-5">
-
-                        <div className="flex items-center gap-3">
-                            <NotebookText className="w-6 h-6 text-amber-500" />
-                            <h3 className="font-semibold text-lg">Booking Summary</h3>
-                        </div>
-
-                        <div className="space-y-3">
-
-                            <div className="flex justify-between">
-                                <div className="flex items-center gap-2 text-gray-600">
-                                    <Car className="w-4 h-4" />
-                                    <p>Vehicle</p>
-                                </div>
-                                <p className="font-semibold">{bookingCar.brand}</p>
-                            </div>
-
-                            <div className="flex justify-between">
-                                <div className="flex items-center gap-2 text-gray-600">
-                                    <Building2 className="w-4 h-4" />
-                                    <p>Dealer</p>
-                                </div>
-                                <p className="font-semibold">{bookingCar.dealer.name}</p>
-                            </div>
-
-                            <div className="flex justify-between">
-                                <div className="flex items-center gap-2 text-gray-600">
-                                    <Calendar className="w-4 h-4" />
-                                    <p>Start Date</p>
-                                </div>
-                                <p className="font-semibold">Sun, 25 May, 2026</p>
-                            </div>
-
-                            <div className="flex justify-between">
-                                <div className="flex items-center gap-2 text-gray-600">
-                                    <Calendar className="w-4 h-4" />
-                                    <p>End Date</p>
-                                </div>
-                                <p className="font-semibold">Mon, 28 May, 2026</p>
-                            </div>
-
-                            <div className="flex justify-between">
-                                <p className="text-gray-600">Duration</p>
-                                <p className="font-semibold">3 Days</p>
-                            </div>
-
-                        </div>
-
-                        <hr />
-
-                        <div className="space-y-3">
-
-                            <h3 className="font-semibold flex items-center gap-2">
-                                <Receipt className="w-4 h-4" />
-                                Price Breakdown
-                            </h3>
-
-                            <div className="flex justify-between text-sm">
-                                <p className="text-gray-700">₦25,000 × 3 days</p>
-                                <p className="text-gray-700">₦75,000</p>
-                            </div>
-
-                            <div className="flex justify-between text-sm">
-                                <div className="flex items-center gap-2 text-gray-700">
-                                    <CreditCard className="w-4 h-4" />
-                                    <p>Service Charge</p>
-                                </div>
-                                <p>₦2,000</p>
-                            </div>
-
-                        </div>
-
-                        <hr />
-
-                        <div className="space-y-4">
-
-                            <div className="flex justify-between items-center">
-                                <h2 className="font-semibold text-lg">Total Price</h2>
-                                <h1 className="text-2xl font-bold text-amber-500">₦77,000</h1>
-                            </div>
-
-                            <div className="bg-amber-50 flex gap-3 p-4 rounded-lg">
-                                <ShieldCheck className="w-5 h-5 text-amber-600" />
-                                <div>
-                                    <h2 className="font-semibold">Secure Booking</h2>
-                                    <p className="text-sm text-gray-600">
-                                        Your payment is secure and safe with DriveHub
-                                    </p>
-                                </div>
-                            </div>
-
-                            <Link to={`/car/${id}/book/checkout`} className="flex items-center justify-center gap-2 bg-amber-500 w-full text-white py-3 rounded-md hover:bg-amber-600 transition">
-                                Confirm Booking <ArrowRight className="w-4 h-4" />
-                            </Link>
-
-                            <p className="flex justify-center items-center gap-2 text-sm text-gray-500">
-                                <Lock className="w-4 h-4" />
-                                You won't be charged yet
+                            <p className="shrink-0 text-xl font-semibold text-brand-text sm:text-right">
+                                {formatNaira(rate)}<span className="text-sm font-normal text-gray-600"> / day</span>
                             </p>
-
                         </div>
 
-                    </div>
+                        <Section step={1} title="When do you need it?" hint="Rentals run from the start date up to the end date. The end date isn't charged.">
+                            <BookingDate start={draft.startDate} end={draft.endDate} onChange={(startDate, endDate) => setDraft({ ...draft, startDate, endDate })} />
+                        </Section>
 
-                    {/* STATS */}
-                    <div className="border border-gray-200 rounded-2xl p-5 mt-4 space-y-4">
+                        <Section step={2} title="Pickup">
+                            <fieldset className="grid gap-3 sm:grid-cols-2">
+                                <legend className="sr-only">Pickup point</legend>
+                                <label className={radio}>
+                                    <input type="radio" name="pickup" checked={!customPickup} className="mt-0.5 accent-amber-500"
+                                        onChange={() => { setCustomPickup(false); setDraft({ ...draft, pickup: "" }); }} />
+                                    <span><span className="block font-medium text-gray-900">Dealer location</span>
+                                        <span className="mt-0.5 flex items-center gap-1 text-gray-500"><MapPin size={14} />{car.location || "Shared by the dealer"}</span></span>
+                                </label>
+                                <label className={radio}>
+                                    <input type="radio" name="pickup" checked={customPickup} className="mt-0.5 accent-amber-500" onChange={() => setCustomPickup(true)} />
+                                    <span><span className="block font-medium text-gray-900">Request another point</span>
+                                        <span className="mt-0.5 block text-gray-500">The dealer confirms if they can meet you there</span></span>
+                                </label>
+                            </fieldset>
+                            {customPickup && (
+                                <label className="mt-3 block text-sm font-medium text-gray-700">Pickup address
+                                    <input type="text" value={draft.pickup} maxLength={120} autoFocus placeholder="e.g. Murtala Muhammed Airport, Lagos"
+                                        onChange={e => setDraft({ ...draft, pickup: e.target.value })}
+                                        className="mt-1 block w-full rounded-lg border border-gray-300 px-3 py-2.5 font-normal outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100" />
+                                    <span className="mt-1 block text-xs font-normal text-gray-500">Leave blank to use the dealer location.</span>
+                                </label>
+                            )}
+                        </Section>
 
-                        {bookingStats.map((item, index) => (
-                            <div key={index} className="flex items-start gap-4 p-3 rounded-lg hover:bg-gray-50 transition">
-                                <item.icon className="text-amber-500 w-6 h-6 shrink-0 mt-0.5" />
-                                <div className="space-y-0.5">
-                                    <h2 className="text-sm font-semibold text-gray-900">
-                                        {item.title}
-                                    </h2>
-                                    <p className="text-sm text-gray-500">
-                                        {item.subtitle}
-                                    </p>
-                                </div>
+                        <Section step={3} title="Extras" hint="Optional">
+                            <div className="grid gap-4">
+                                <label className="block text-sm font-medium text-gray-700">Note to dealer
+                                    <textarea value={draft.note} maxLength={500} rows={3} placeholder="Anything the dealer should know, such as pickup time"
+                                        onChange={e => setDraft({ ...draft, note: e.target.value })}
+                                        className="mt-1 block w-full resize-y rounded-lg border border-gray-300 px-3 py-2.5 font-normal outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100" />
+                                    <span className="mt-1 block text-right text-xs font-normal text-gray-400">{draft.note.length}/500</span>
+                                </label>
+                                <label className={radio}>
+                                    <input type="checkbox" checked={draft.insurance} onChange={e => setDraft({ ...draft, insurance: e.target.checked })} className="mt-0.5 size-4 accent-amber-500" />
+                                    <span><span className="flex items-center gap-1.5 font-medium text-gray-900"><ShieldCheck size={16} className="text-amber-600" />Request an insurance quote</span>
+                                        <span className="mt-0.5 block text-gray-500">The dealer confirms the cost separately. It isn't included in the subtotal.</span></span>
+                                </label>
                             </div>
-                        ))}
-
+                        </Section>
                     </div>
-
                 </div>
 
+                {/* Summary */}
+                <aside className="h-fit lg:sticky lg:top-6" aria-labelledby="booking-summary">
+                    <div className="space-y-5 rounded-2xl border border-gray-200 bg-white p-5 sm:p-6">
+                        <h2 id="booking-summary" className="font-heading text-lg font-semibold">Booking summary</h2>
+                        <dl className="space-y-3 text-sm">
+                            <div className="flex justify-between gap-4"><dt className="text-gray-500">Pick up</dt><dd className="text-right font-medium">{draft.startDate ? day(draft.startDate) : "Choose a date"}</dd></div>
+                            <div className="flex justify-between gap-4"><dt className="text-gray-500">Return</dt><dd className="text-right font-medium">{draft.endDate ? day(draft.endDate) : "Choose a date"}</dd></div>
+                            <div className="flex justify-between gap-4"><dt className="text-gray-500">Where</dt><dd className="text-right font-medium wrap-anywhere">{draft.pickup.trim() || car.location || "Dealer location"}</dd></div>
+                            {draft.insurance && <div className="flex justify-between gap-4"><dt className="text-gray-500">Insurance</dt><dd className="text-right font-medium">Quote requested</dd></div>}
+                        </dl>
+                        <div className="space-y-2 border-t border-gray-200 pt-4 text-sm">
+                            <div className="flex justify-between gap-4 text-gray-600">
+                                <span>{formatNaira(rate)} × {days ? plural(days) : "days"}</span>
+                                <span className="tabular-nums">{subtotal ?? "—"}</span>
+                            </div>
+                            <div className="flex items-baseline justify-between gap-4 pt-1">
+                                <span className="font-semibold text-gray-900">Rental subtotal</span>
+                                <span className="text-2xl font-bold tabular-nums text-gray-950 wrap-anywhere">{subtotal ?? "—"}</span>
+                            </div>
+                            {!days && <p className="text-gray-500">Choose your dates to see the subtotal.</p>}
+                        </div>
+                        <Button fullWidth disabled={!days} onClick={review}>Review booking <ArrowRight className="size-4" /></Button>
+                        <ul className="space-y-2 border-t border-gray-200 pt-4 text-sm text-gray-600">
+                            <li className="flex gap-2"><Lock size={16} className="mt-0.5 shrink-0 text-gray-400" />You won't be charged now</li>
+                            <li className="flex gap-2"><ClipboardCheck size={16} className="mt-0.5 shrink-0 text-gray-400" />The dealer reviews and confirms your request</li>
+                            <li className="flex gap-2"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-gray-400" />Insurance and other fees aren't included</li>
+                        </ul>
+                    </div>
+                </aside>
+            </div>
+
+            {/* Mobile action bar, matching the car details page */}
+            <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 border-t border-gray-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+                <div className="min-w-0">
+                    <p className="truncate text-base font-bold tabular-nums">{subtotal ?? `${formatNaira(rate)} / day`}</p>
+                    <p className="text-xs text-gray-500">{days ? plural(days) : "Choose your dates"}</p>
+                </div>
+                <Button size="sm" disabled={!days} onClick={review}>Review <ArrowRight className="size-4" /></Button>
             </div>
         </section>
-    )
-}
+    );
+};
 
-export default CarBooking
+export default CarBooking;
