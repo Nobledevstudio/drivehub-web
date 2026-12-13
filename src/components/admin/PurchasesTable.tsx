@@ -314,7 +314,7 @@ const PurchasesTable = ({ purchases }: PurchasesTableProps) => {
                                                     className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
                                                     title="More Actions"
                                                 >
-                                                    <MoreVertical size={19} />
+                                                    <MoreVertical size={18} />
                                                 </button>
 
                                                 {openMenu ===
@@ -467,7 +467,7 @@ const PurchasesTable = ({ purchases }: PurchasesTableProps) => {
                                         className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 transition hover:bg-gray-100"
                                         title="More Actions"
                                     >
-                                        <MoreVertical size={19} />
+                                        <MoreVertical size={18} />
                                     </button>
 
                                     {openMenu === purchase._id && (
