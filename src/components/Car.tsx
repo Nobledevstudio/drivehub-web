@@ -1,12 +1,16 @@
-import { MapPin, Star, Heart } from "lucide-react"
+import { SaveVehicle } from "./VehicleTools";
+import { MapPin, Star } from "lucide-react"
 import { Link } from "react-router-dom"
 import type { CarItem } from "../data/carData"
+import { buttonClasses } from "./ui/buttonStyles"
 
 
 const Car = ({ car }: { car: CarItem }) => {
 
 
     return (
+        <article className="relative">
+        <SaveVehicle id={car._id} />
         <Link to={`/car/${car._id}`}>
             <div className="bg-white border border-gray-100 rounded-2xl hover:shadow-lg transition">
 
@@ -14,31 +18,30 @@ const Car = ({ car }: { car: CarItem }) => {
 
                     {/* IMAGE */}
                     <img
+                        className="w-full h-full object-cover"
+                        loading="lazy"
                         src={car.images?.[0]?.url || "https://placehold.co/600x400"}
-                        alt={car.brand}
+                        alt={`${car.brand} ${car.model ?? ""}`.trim()}
                     />
                     {/* BADGES + WISHLIST */}
                     <div className="absolute top-3 left-3 right-3 flex justify-between items-center">
 
                         {/* LEFT BADGES */}
                         <div className="flex gap-2">
-                            {car.pricing?.rent && (
-                                <span className="bg-amber-500 text-white text-xs font-bold px-2 py-1 rounded-full font-sans">
+                            {car.listingType === "rent" && (
+                                <span className="bg-brand text-on-brand text-xs font-bold px-2 py-1 rounded-full font-sans">
                                     For Rent
                                 </span>
                             )}
 
-                            {car.pricing?.buy && (
+                            {car.listingType === "buy" && (
                                 <span className="bg-green-500 text-white text-xs font-bold px-2 py-1 rounded-full font-sans">
                                     For Sale
                                 </span>
                             )}
                         </div>
 
-                        {/* RIGHT WISHLIST */}
-                        <div className="bg-white/80 p-2 rounded-full cursor-pointer hover:bg-white transition">
-                            <Heart className="w-4 h-4 text-gray-600 hover:text-red-500 transition" />
-                        </div>
+
 
                     </div>
 
@@ -47,23 +50,23 @@ const Car = ({ car }: { car: CarItem }) => {
                 {/* DETAILS SECTION */}
                 <div className="px-4 py-3">
                     {/* TITLE */}
-                    <h1 className="text-sm md:text-md lg:text-lg font-bold text-gray-800 font-heading">
-                        {car.brand}
-                    </h1>
+                    <h3 className="text-sm md:text-base lg:text-lg font-bold text-gray-800 font-heading truncate" title={`${car.brand} ${car.model ?? ""}`.trim()}>
+                        {car.brand} {car.model}
+                    </h3>
 
                     {/* META INFO */}
                     <div className="flex gap-2 text-gray-400 text-sm mt-1 font-sans">
-                        <p>{car.transmission}</p>
+                        <p className="capitalize">{car.transmission}</p>
                         <span>•</span>
-                        <p>{car.fuel}</p>
+                        <p className="capitalize">{car.fuel}</p>
                     </div>
 
                     {/* LOCATION + RATING */}
                     <div className="flex items-center justify-between mt-2 text-sm text-gray-500">
 
-                        <div className="flex items-center gap-1">
-                            <MapPin className="w-4 h-4" />
-                            <span>{car.location}</span>
+                        <div className="flex items-center gap-1 min-w-0">
+                            <MapPin className="w-4 h-4 shrink-0" />
+                            <span className="truncate">{car.location}</span>
                         </div>
 
                         <div className="flex items-center gap-1">
@@ -78,8 +81,8 @@ const Car = ({ car }: { car: CarItem }) => {
 
                         <div className="space-y-1">
 
-                            {car.pricing?.rent && (
-                                <p className="text-md font-bold text-gray-800 font-sans">
+                            {car.listingType === "rent" && !!car.pricing?.rent && (
+                                <p className="text-base font-bold text-gray-800 font-sans">
                                     ₦{car.pricing.rent.toLocaleString()}
                                     <span className="text-sm font-normal text-gray-500">
                                         /day
@@ -87,23 +90,25 @@ const Car = ({ car }: { car: CarItem }) => {
                                 </p>
                             )}
 
-                            {car.pricing?.buy && (
-                                <p className="text-md font-bold text-gray-800 font-sans">
+                            {car.listingType === "buy" && !!car.pricing?.buy && (
+                                <p className="text-base font-bold text-gray-800 font-sans">
                                     ₦{car.pricing.buy.toLocaleString()}
                                 </p>
                             )}
 
                         </div>
                         {/* BUTTON */}
-                        <button
-                            className="bg-amber-500 hover:bg-amber-600 text-white py-2 px-3 md:py-3 md:px-4 rounded-lg text-xs md:text-sm transition w-full md:w-auto whitespace-nowrap font-sans cursor-pointer">
+                        {/* Styled as a button; the whole card is the link, so no nested control. */}
+                        <span
+                            className={buttonClasses({ size: "compact", fullWidth: true, className: "md:w-auto whitespace-nowrap" })}>
                             View Details
-                        </button>
+                        </span>
 
                     </div>
                 </div>
             </div>
         </Link>
+        </article>
     )
 }
 
