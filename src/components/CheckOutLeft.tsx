@@ -1,3 +1,4 @@
+import Button from "./ui/Button";
 import { Building2, CreditCard, HandCoins, Lock, ShieldCheck, ShieldCheckIcon, Smartphone } from "lucide-react"
 import { assets } from "../assets/asset"
 import { useState } from "react"
@@ -25,7 +26,7 @@ const CheckOutLeft = () => {
 
     return (
         <div>
-            <h2 className="text-3xl font-semibold">Payment </h2>
+            <h2 className="text-3xl font-semibold font-heading">Payment </h2>
             <p className="text-sm text-gray-600 my-2">Select Peferred Method</p>
             <div className="border border-gray-200 rounded-2xl p-4 mt-2">
                 <div className="flex items-center gap-4 mb-6">
@@ -33,7 +34,7 @@ const CheckOutLeft = () => {
                         <Lock className="w-6 h-6" />
                     </div>
                     <div>
-                        <h3 className="text-md font-semibold">Payment Method</h3>
+                        <h3 className="text-base font-semibold">Payment Method</h3>
                         <p>Choose a payment Method</p>
                     </div>
                 </div>
@@ -47,7 +48,7 @@ const CheckOutLeft = () => {
                             <div className="flex justify-start items-start gap-3">
                                 <stat.icon className='w-8 h-8' />
                                 <div className="flex flex-col gap-0.5">
-                                    <h2 className="text-md font-semibold">{stat.title}</h2>
+                                    <h2 className="text-base font-semibold">{stat.title}</h2>
                                     <p className="text-sm text-gray-900">{stat.subtitle}</p>
                                 </div>
                             </div>
@@ -77,7 +78,7 @@ const CheckOutLeft = () => {
                     </div>
 
 
-                    <button className="flex justify-center items-center gap-2 w-full mt-4 py-3 rounded-lg bg-amber-500 text-white font-semibold cursor-pointer"
+                    <Button fullWidth className="mt-4"
                         disabled={paymentStatCard === null}
                     >
                         {paymentStatCard === 0 && (
@@ -86,7 +87,7 @@ const CheckOutLeft = () => {
                         {paymentStatCard !== null
                             ? paymentstats[paymentStatCard].buttonText
                             : "Select a payment method"}
-                    </button>
+                    </Button>
                     <p className="text-xs text-center mt-4 text-gray-600 flex flex-wrap justify-center gap-1 py-4">
                         <ShieldCheck className="w-4 h-4" />
                         By proceeding you agree to
