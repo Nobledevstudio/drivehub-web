@@ -1,156 +1,162 @@
+import { ReportVehicle } from "../components/VehicleTools";
+import { useSessionUser } from "../services/authServices";
+import { buttonClasses } from "../components/ui/buttonStyles";
+import Button from "../components/ui/Button";
 import { Link, useParams } from "react-router-dom"
-import { carData } from "../data/carData";
-import { Palette, Calendar, Fuel, Settings, Users, Snowflake, MapPin, } from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { Palette, Calendar, Fuel, Settings, Users, Snowflake, MapPin, Store, } from "lucide-react";
+import type { CarItem } from "../data/carData";
 import Car from "../components/Car";
 import CarImageGallery from "../components/CarImageGallery";
+import CarLoadFallback from "../components/CarLoadFallback";
+import { useCar, useCarSearch } from "../hooks/useCar";
+import { capitalize, formatNaira } from "../utils/carFilters";
 
+const RELATED_LIMIT = 3;
+
+const statusLabels: Record<CarItem["status"], string> = {
+    available: "Available",
+    reserved: "Reserved",
+    rented: "Currently rented",
+    sold: "Sold",
+};
 
 const CarDetails = () => {
 
-    const { id } = useParams();
+    const user = useSessionUser();
+    const { id = "" } = useParams();
 
-    const car = carData.find((car) => car._id === id);
+    const { car, state, reload } = useCar(id);
+    // Related cars: same brand first, topped up with the same body type. If these requests
+    // fail, the section shows its empty state and the rest of the page still works.
+    const limit = String(RELATED_LIMIT);
+    const sameBrand = useCarSearch(car ? { brand: car.brand, exclude: car._id, limit } : null);
+    const sameType = useCarSearch(car?.type ? { type: car.type, exclude: car._id, limit } : null);
+    const relatedCars = useMemo(() => {
+        const seen = new Set<string>();
+        return [...sameBrand.cars, ...sameType.cars]
+            .filter((item) => !seen.has(item._id) && !!seen.add(item._id))
+            .slice(0, RELATED_LIMIT);
+    }, [sameBrand.cars, sameType.cars]);
 
-    const relatedCars = carData.filter((item) => item.brand === car?.brand && item._id !== car._id)
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [id]);
 
-    //console.log(relatedCars);
-
-
-    if (!car) {
-        return <div className="p-6 text-red-500">Car not found</div>;
+    if (state !== "ready" || !car) {
+        return <CarLoadFallback state={state === "ready" ? "not-found" : state} onRetry={reload} />;
     }
 
+    const title = `${car.brand} ${car.model ?? ""}`.trim();
+    const isRent = car.listingType === "rent";
+    const isAvailable = car.status === "available";
+    const customer = !user || user.role === "customer";
+    const price = isRent ? car.pricing?.rent : car.pricing?.buy;
+    const similar = "/listings?brand=" + encodeURIComponent(car.brand);
+    const dealerName = typeof car.dealer === "object" && car.dealer ? car.dealer.name : undefined;
 
-    const isRent = !!car?.pricing?.rent;
-
+    const specs = [
+        { label: "Year", value: car.year, Icon: Calendar },
+        { label: "Fuel", value: car.fuel ? capitalize(car.fuel) : undefined, Icon: Fuel },
+        { label: "Transmission", value: car.transmission ? capitalize(car.transmission) : undefined, Icon: Settings },
+        { label: "Seats", value: car.seats, Icon: Users },
+        { label: "AC", value: car.airConditioning === undefined ? undefined : car.airConditioning ? "Yes" : "No", Icon: Snowflake },
+        { label: "Color", value: car.color ? capitalize(car.color) : undefined, Icon: Palette },
+    ];
 
     return (
-        <section className="max-w-7xl mx-auto px-4 py-10">
+        <section className="max-w-7xl mx-auto px-4 pt-10 pb-28 sm:pb-10">
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
-                <CarImageGallery car={car} />
+                <CarImageGallery key={car._id} car={car} />
 
                 {/* RIGHT: DETAILS */}
-                <div className="space-y-6">
+                <div className="space-y-6 min-w-0">
 
-                    <h1 className="text-3xl font-bold">
-                        {car.brand}
-                    </h1>
+                    <div>
+                        <h1 className="text-3xl font-bold font-heading break-words">
+                            {title}
+                        </h1>
 
-                    <p className="text-gray-500">
-                        {car.brand} • {car.year}
-                    </p>
-
-                    {/* Prices */}
-                    {
-                        car?.pricing?.buy ? (
-                            <p className="text-2xl font-semibold text-amber-500">
-                                ₦{car.pricing?.buy?.toLocaleString()}
-                            </p>
-                        ) : (
-                            <p className="text-2xl font-semibold text-amber-500">
-                                ₦{car.pricing?.rent?.toLocaleString()}
-                            </p>
-                        )
-                    }
-
-                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
-
-                        {/* Year */}
-                        <div className="border rounded-lg p-3 flex items-center gap-2 hover:shadow-sm transition">
-                            <Calendar className="w-4 h-4 text-gray-500 mt-1" />
-                            <div>
-                                <p className="text-gray-500 text-xs">Year</p>
-                                <p className="font-medium">{car.year}</p>
-                            </div>
-                        </div>
-
-                        {/* Fuel */}
-                        <div className="border rounded-lg p-3 flex items-center gap-2 hover:shadow-sm transition">
-                            <Fuel className="w-4 h-4 text-gray-500 mt-1" />
-                            <div>
-                                <p className="text-gray-500 text-xs">Fuel</p>
-                                <p className="font-medium">{car.fuel}</p>
-                            </div>
-                        </div>
-
-                        {/* Transmission */}
-                        <div className="border rounded-lg p-3 flex items-center gap-2 hover:shadow-sm transition">
-                            <Settings className="w-4 h-4 text-gray-500 mt-1" />
-                            <div>
-                                <p className="text-gray-500 text-xs">Transmission</p>
-                                <p className="font-medium">{car.transmission}</p>
-                            </div>
-                        </div>
-
-                        {/* Seats */}
-                        <div className="border rounded-lg p-3 flex items-center gap-2 hover:shadow-sm transition">
-                            <Users className="w-4 h-4 text-gray-500 mt-1" />
-                            <div>
-                                <p className="text-gray-500 text-xs">Seats</p>
-                                <p className="font-medium">{car.seats}</p>
-                            </div>
-                        </div>
-
-                        {/* Air Conditioning */}
-                        <div className="border rounded-lg p-3 flex items-center gap-2 hover:shadow-sm transition">
-                            <Snowflake className="w-4 h-4 text-gray-500 mt-1" />
-                            <div>
-                                <p className="text-gray-500 text-xs">AC</p>
-                                <p className="font-medium">
-                                    {car.airConditioning ? "Yes" : "No"}
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Color */}
-                        <div className="border rounded-lg p-3 flex items-center gap-2 hover:shadow-sm transition">
-                            <Palette className="w-4 h-4 text-gray-500 mt-1" />
-                            <div>
-                                <p className="text-gray-500 text-xs">Color</p>
-                                <p className="font-medium capitalize">
-                                    {car.color}
-                                </p>
-                            </div>
-                        </div>
-
-                    </div>
-
-                    {/* Location */}
-                    <div className="flex items-center gap-2">
-                        <MapPin width={20} />
-                        <span className="text-gray-500 text-sm ml-1">
-                            {car.location}
-                        </span>
-                    </div>
-
-                    {/* Description */}
-                    <div className="border-t border-gray-200 pt-5">
-                        <h3 className="text-lg font-semibold mb-2">
-                            Description
-                        </h3>
-
-                        <p className="text-gray-600 text-sm leading-relaxed">
-                            {car.description}
+                        <p className="text-gray-500 mt-2">
+                            {[car.type, car.year].filter(Boolean).join(" • ")}
                         </p>
                     </div>
 
-                    {/* ACTION BUTTONS */}
-                    <div className="flex gap-3 pt-4">
-
-                        {/* Primary Action */}
-                        <Link className="flex-1 text-center bg-amber-500 text-white py-3 rounded-md hover:bg-amber-600 transition cursor-pointer" to={isRent ? `/car/${id}/book` : `/car/${id}/inspection`}>
-                            {isRent ? "Book Now" : "Request Inspection"}
-                        </Link>
-
-                         {/* Secondary Action */}
-                        <Link className="flex-1 border text-center border-gray-300 py-3 rounded-md hover:bg-gray-100 transition cursor-pointer" to={`/car/${id}/contact-dealer`}>
-                            Contact Dealer
-                        </Link>
-
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-2xl font-semibold text-brand-text wrap-anywhere">
+                            {price != null && price > 0 ? formatNaira(price) : "Price on request"}
+                            {isRent && !!price && <span className="text-sm font-normal text-gray-600"> / day</span>}
+                        </p>
+                        <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${isAvailable ? "bg-green-50 text-green-800" : "bg-gray-100 text-gray-700"}`}>
+                            <span className="size-2 rounded-full bg-current" />{statusLabels[car.status]}
+                        </span>
                     </div>
 
+                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                        {specs.map(({ label, value, Icon }) => (
+                            <div key={label} className="border border-gray-200 rounded-lg p-3 flex items-center gap-2 hover:shadow-sm transition">
+                                <Icon className="w-4 h-4 text-gray-500 shrink-0" />
+                                <div className="min-w-0">
+                                    <p className="text-gray-500 text-xs">{label}</p>
+                                    <p className="font-medium truncate">{value ?? "—"}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Location and dealer */}
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-500">
+                        {car.location && (
+                            <span className="flex items-center gap-2">
+                                <MapPin className="w-4 h-4 shrink-0" />
+                                {car.location}
+                            </span>
+                        )}
+                        {dealerName && (
+                            <span className="flex items-center gap-2">
+                                <Store className="w-4 h-4 shrink-0" />
+                                Listed by <span className="font-medium text-gray-700">{dealerName}</span>
+                            </span>
+                        )}
+                    </div>
+
+                    {car.dealer?.verified && <span className="inline-flex rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-800">Verified Dealer</span>}
+
+                    {/* Description */}
+                    <div className="border-t border-gray-200 pt-5">
+                        <h2 className="text-lg font-semibold mb-2 font-heading">
+                            Description
+                        </h2>
+
+                        <p className="text-gray-600 text-sm leading-relaxed whitespace-pre-line">
+                            {car.description?.trim() || "The dealer hasn't added a description yet."}
+                        </p>
+                    </div>
+
+                    <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-gray-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:z-auto sm:border-none sm:p-0">
+                        {!customer ? (
+                            <Link className={buttonClasses({ fullWidth: true })} to={user.role === "admin" ? "/admin/vehicles" : "/dealer/dashboard"}>
+                                {user.role === "admin" ? "Manage Vehicles" : "Dealer Dashboard"}
+                            </Link>
+                        ) : <>
+                            {isAvailable && (!isRent || (price ?? 0) > 0) ? (
+                                <Link className={buttonClasses({ size: "sm", className: "flex-1 text-center" })} to={`/car/${car._id}/${isRent ? "book" : "inspection"}`}>
+                                    {isRent ? "Book Now" : "Request Inspection"}
+                                </Link>
+                            ) : (
+                                <Button size="sm" className="flex-1" disabled>
+                                    {isAvailable ? "Rate unavailable" : statusLabels[car.status]}
+                                </Button>
+                            )}
+                            <Link className={buttonClasses({ variant: "neutral", size: "sm", className: "flex-1 text-center" })}
+                                to={car.status === "sold" ? similar : `/car/${car._id}/contact-dealer`}>
+                                {car.status === "sold" ? "Browse Similar Cars" : "Contact Dealer"}
+                            </Link>
+                        </>}
+                    </div>
+                    {user?.role === "customer" && <ReportVehicle key={id} id={id} />}
                 </div>
 
             </div>
@@ -163,24 +169,21 @@ const CarDetails = () => {
 
                     <div>
 
-                        <p className="text-sm text-amber-500 font-medium mb-2 font-sans">
+                        <p className="text-sm text-brand-text font-medium mb-2 font-sans">
                             You may also like
                         </p>
 
-                        <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
+                        <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 font-heading">
                             Related Cars
                         </h2>
 
-                        <p className="text-sm text-gray-500 mt-2">
-                            {relatedCars.length} available vehicle
-                            {relatedCars.length !== 1 && "s"}
-                        </p>
-
                     </div>
 
-                    <button className="hidden sm:block text-sm font-medium text-amber-500 hover:text-amber-600 cursor-pointer">
-                        View All →
-                    </button>
+                    <Link
+                        to={`/listings?brand=${encodeURIComponent(car.brand)}`}
+                        className="hidden sm:block text-sm font-medium text-brand-text hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+                        View all {car.brand} →
+                    </Link>
 
                 </div>
 
@@ -199,10 +202,10 @@ const CarDetails = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
 
-                        {relatedCars.map((car) => (
+                        {relatedCars.map((related) => (
                             <Car
-                                key={car._id}
-                                car={car}
+                                key={related._id}
+                                car={related}
                             />
                         ))}
 
