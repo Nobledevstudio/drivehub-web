@@ -8,7 +8,7 @@ export interface CarItem {
     url: string;
     public_id: string;
   }[];
-  type?: string;
+  type: string;
   color: string;
   location: string;
   fuel: "petrol" | "diesel" | "electric" | "hybrid";
@@ -23,6 +23,7 @@ export interface CarItem {
   };
   listingType: "buy" | "rent" | "both";
   dealer: {
+    verified?: boolean;
     _id: string;
     name: string;
     email?: string;
