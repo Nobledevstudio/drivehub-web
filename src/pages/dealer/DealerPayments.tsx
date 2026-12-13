@@ -1,8 +1,5 @@
+import DealerDashboard from "./DealerDashboard";
 
-const DealerPayments = () => {
-  return (
-    <div>DealerPayments</div>
-  )
+export default function DealerPayments() {
+  return <DealerDashboard page="payments" />;
 }
-
-export default DealerPayments
