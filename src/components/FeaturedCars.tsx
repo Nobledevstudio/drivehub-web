@@ -1,7 +1,17 @@
-import { carData } from "../data/carData"
+import { Link } from "react-router-dom"
+import type { CarItem } from "../data/carData"
 import Car from "./Car"
+import CarGridSkeleton from "./CarGridSkeleton"
 
-const FeaturedCars = () => {
+interface FeaturedCarsProps {
+  cars: CarItem[]
+  loading: boolean
+}
+
+const FeaturedCars = ({ cars, loading }: FeaturedCarsProps) => {
+  // The server returns the newest available listings (see Home).
+  const featured = cars
+
   return (
      <section className='w-full py-16 lg:py-20'>
              
@@ -15,11 +25,26 @@ const FeaturedCars = () => {
           </p>
         </div>
          
-         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {carData.map((car)=>(
-              <Car key={car._id} car={car}/>
-            ))}
-        </div>
+         {loading ? (
+           <CarGridSkeleton />
+         ) : featured.length === 0 ? (
+           <p className="text-center text-gray-500 font-sans">
+             No vehicles are listed right now. Please check back soon.
+           </p>
+         ) : (
+           <>
+             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+               {featured.map((car)=>(
+                 <Car key={car._id} car={car}/>
+               ))}
+             </div>
+             <div className="text-center mt-10">
+               <Link to="/listings" className="text-sm font-medium text-brand-text hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+                 View all cars →
+               </Link>
+             </div>
+           </>
+         )}
      </section>
   )
 }
