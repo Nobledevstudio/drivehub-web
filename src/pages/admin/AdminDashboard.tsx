@@ -1,3 +1,4 @@
+import type { CarItem } from "../../data/carData";
 import { useEffect, useState } from "react";
 import { getCurrentUser } from "../../services/authServices";
 import { getCarStatus, getDashboardStats, getRecentActivties, getRecentCars } from "../../services/adminServices";
@@ -31,7 +32,8 @@ const AdminDashboard = () => {
   });
 
   const [activities, setActivities] = useState([]);
-  const [recentCars, setRecentCars] = useState([]);
+  const [recentCars, setRecentCars] = useState<CarItem[]>([]);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
 
@@ -59,7 +61,7 @@ const AdminDashboard = () => {
     };
 
     fetchDashboard();
-  }, []);
+  }, [revision]);
 
   if (loading) {
     return (
@@ -72,7 +74,7 @@ const AdminDashboard = () => {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold"> Welcome back, {user?.name} 👋 </h1>
+      <h1 className="text-3xl font-bold font-heading"> Welcome back, {user?.name} 👋 </h1>
       <p className="mt-2 text-gray-500">  Here's what's happening on DriveHub today. </p>
 
       {/* Dashboard Cards */}
@@ -93,7 +95,11 @@ const AdminDashboard = () => {
         </div>
       </div>
 
-      <LatestVehiclesTable cars={recentCars} />
+      <LatestVehiclesTable cars={recentCars} onChange={(car, deleted) => {
+        setRecentCars(rows => deleted ? rows.filter(row => row._id !== car._id)
+          : rows.map(row => row._id === car._id ? car : row));
+        setRevision(n => n + 1);
+      }} />
     </div>
   );
 };
