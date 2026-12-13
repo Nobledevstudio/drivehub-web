@@ -42,7 +42,7 @@ const VechicleStatusChart = ({
 
   return (
     <div className="w-full rounded-xl border border-gray-200 bg-white p-6 shadow">
-      <h1 className="text-2xl font-semibold">Car Status</h1>
+      <h1 className="text-2xl font-semibold font-heading">Car Status</h1>
 
       <div className="mt-4 h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">
