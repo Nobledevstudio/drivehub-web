@@ -1,7 +1,1 @@
-const DealerInspections = () => {
-  return (
-    <div>DealerInspections</div>
-  )
-}
-
-export default DealerInspections
+export { default } from "../VehicleRequests";
