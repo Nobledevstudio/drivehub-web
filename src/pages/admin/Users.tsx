@@ -1,18 +1,16 @@
+import Button from "../../components/ui/Button";
 import { ChevronRight, User2, PlusIcon, UsersIcon, ShoppingBagIcon, SearchIcon, DownloadIcon, Calendar } from "lucide-react"
 import { useEffect, useState } from "react"
-import { getUsers, getUsersStats } from "../../services/adminServices";
+import { getUsers } from "../../services/adminServices";
 import StatCard from "../../components/ui/StatCard";
 import DatePicker from "react-datepicker";
 import UsersTable from "../../components/admin/UsersTable";
 import PageLoader from "../../components/common/PageLoader";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 
-interface UserStats {
-  totalUsers: number;
-  customers: number;
-  dealers: number;
-  admins: number;
-}
+import UserDialog, { type UserDialogState } from "../../components/admin/UserDialog";
+import { filterUsers, exportUsers } from "../../components/admin/userList";
+import "react-datepicker/dist/react-datepicker.css";
 
 export interface User {
   _id: string;
@@ -27,39 +25,59 @@ export interface User {
 
 const Users = () => {
 
-  const [loading, setLoading] = useState(true)
-  const [userStats, setUserStats] = useState<UserStats>({
-    totalUsers: 0,
-    customers: 0,
-    dealers: 0,
-    admins: 0,
-  })
-
+  const { search, setSearch } = useOutletContext<{ search: string; setSearch: (value: string) => void }>();
+  const [role, setRole] = useState("");
+  const [status, setStatus] = useState("");
   const [joinedDate, setJoinedDate] = useState<Date | null>(null);
   const [users, setUsers] = useState<User[]>([]);
-
+  const [dialog, setDialog] = useState<UserDialogState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let active = true;
+    getUsers().then(data => {
+      if (active) setUsers(data);
+    }).catch(() => {
+      if (active) setFailed(true);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [attempt]);
 
-    const fetchUsersData = async (): Promise<void> => {
+  function resetFilters() {
+    setSearch("");
+    setRole("");
+    setStatus("");
+    setJoinedDate(null);
+  }
 
-      try {
-        const [UsersStatsData, UsersData] = await Promise.all([
-          getUsersStats(),
-          getUsers()
-        ]);
+  function onSaved(saved: User, removed: boolean) {
+    setUsers(previous => {
+      if (removed) return previous.filter(user => user._id !== saved._id);
+      if (dialog?.mode === "create") return [saved, ...previous];
+      return previous.map(user => user._id === saved._id ? saved : user);
+    });
+    if (dialog?.mode === "create") resetFilters();
+    setDialog(null);
+  }
 
-        setUserStats(UsersStatsData.data);
-        setUsers(UsersData);
-      } catch (error) {
-        console.error(error);
-      } finally {
-        setLoading(false)
-      }
-    };
+  const filtered = filterUsers(users, search, role, status, joinedDate);
+  const stats = [
+    { title: "Total Users", role: "", icon: UsersIcon },
+    { title: "Customer Users", role: "customer", icon: User2 },
+    { title: "Dealer Users", role: "dealer", icon: ShoppingBagIcon },
+    { title: "Admin Users", role: "admin", icon: UsersIcon },
+  ];
 
-    fetchUsersData();
-  }, []);
+  if (failed) return (
+    <div role="alert" className="space-y-4 p-8 text-center">
+      <p>Unable to load users. Check your connection and try again.</p>
+      <Button onClick={() => { setFailed(false); setLoading(true); setAttempt(n => n + 1); }}>Try again</Button>
+    </div>
+  );
 
   if (loading) {
     return (
@@ -74,7 +92,7 @@ const Users = () => {
   return (
     <div>
       {/* ------------------------ Users Header ------------------------ */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         {/* Left */}
         <div>
           <h2 className="text-2xl font-heading font-semibold text-gray-900">
@@ -85,7 +103,7 @@ const Users = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* Breadcrumb */}
           <nav className="flex items-center text-sm text-gray-500">
             <Link to="/admin/dashboard" className="hover:underline">
@@ -96,10 +114,10 @@ const Users = () => {
           </nav>
 
           {/* Action Button */}
-          <button className="flex items-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-600">
+          <Button size="sm" onClick={() => setDialog({ mode: "create" })}>
             <PlusIcon className="h-4 w-4" />
             Add New User
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -108,35 +126,39 @@ const Users = () => {
 
       {/* User Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-        <StatCard title="Total Users" value={userStats.totalUsers} icon={UsersIcon} />
-        <StatCard title="Customer Users" value={userStats.customers} icon={User2} />
-        <StatCard title="Dealer Users" value={userStats.dealers} icon={ShoppingBagIcon} />
-        <StatCard title="Admin Users" value={userStats.admins} icon={UsersIcon} />
+        {stats.map(stat => (
+          <button key={stat.title} type="button" aria-pressed={role === stat.role}
+            className="rounded-xl text-left hover:cursor-pointer focus-visible:ring-2 focus-visible:ring-amber-500"
+            onClick={() => { resetFilters(); setRole(stat.role); }}>
+            <StatCard title={stat.title} icon={stat.icon}
+              value={stat.role ? users.filter(user => user.role === stat.role).length : users.length} />
+          </button>
+        ))}
       </div>
 
       {/* ------------------------ Filters ------------------------ */}
       <div className="mt-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
 
           {/* Search */}
-          <div className="relative w-full lg:flex-1">
+          <div className="relative w-full xl:flex-1">
             <SearchIcon
               className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
             />
 
             <input
-              type="text"
+              type="search" aria-label="Search users" value={search} onChange={e => setSearch(e.target.value)}
               placeholder="Search users..."
               className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-4 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100"
             />
           </div>
 
           {/* Filters */}
-          <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:flex lg:w-auto lg:shrink-0">
+          <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:flex xl:w-auto xl:shrink-0">
 
             {/* Role */}
-            <select
-              className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 lg:w-36"
+            <select aria-label="Filter by role" value={role} onChange={e => setRole(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 xl:w-36"
             >
               <option value="">All Roles</option>
               <option value="customer">Customers</option>
@@ -145,8 +167,8 @@ const Users = () => {
             </select>
 
             {/* Status */}
-            <select
-              className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 lg:w-36"
+            <select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-100 xl:w-36"
             >
               <option value="">All Status</option>
               <option value="active">Active</option>
@@ -156,12 +178,13 @@ const Users = () => {
             </select>
 
             {/* Joined Date */}
-            <div className="relative w-full sm:col-span-2 lg:w-48">
+            <div className="relative w-full sm:col-span-2 xl:w-48">
               <Calendar
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500"
               />
 
-              <DatePicker
+              <label htmlFor="joined-date" className="sr-only">Joined date</label>
+              <DatePicker id="joined-date"
                 selected={joinedDate}
                 onChange={(date: Date | null) => setJoinedDate(date)}
                 placeholderText="Joined Date"
@@ -173,9 +196,9 @@ const Users = () => {
           </div>
 
           {/* Export */}
-          <button
+          <button disabled={!filtered.length} onClick={() => exportUsers(filtered)}
             type="button"
-            className="flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 sm:w-auto lg:w-auto"
+            className="disabled:opacity-50 disabled:cursor-not-allowed flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 sm:w-auto xl:w-auto"
           >
             <DownloadIcon className="h-4 w-4" />
             Export
@@ -185,7 +208,14 @@ const Users = () => {
       </div>
 
       <div>
-        <UsersTable users={users} />
+        {(search || role || status || joinedDate) && (
+          <div className="mt-4 flex items-center justify-between text-sm">
+            <span aria-live="polite">{filtered.length} of {users.length} users</span>
+            <button type="button" onClick={resetFilters} className="font-medium underline">Clear filters</button>
+          </div>
+        )}
+        <UsersTable users={filtered} onAction={(mode, user) => setDialog({ mode, user })} />
+        {dialog && <UserDialog state={dialog} onClose={() => setDialog(null)} onSaved={onSaved} />}
       </div>
 
     </div>
