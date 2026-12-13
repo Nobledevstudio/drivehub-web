@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarDays, Car, ClipboardCheck, CreditCard, LayoutDashboard, Settings, ShoppingBag, ShoppingCart, UserCircle, Users } from "lucide-react";
+import { Heart, CalendarCheck, CalendarDays, Car, ClipboardCheck, CreditCard, LayoutDashboard, Settings, ShoppingBag, ShoppingCart, UserCircle, Users } from "lucide-react";
 
 export const adminMenu = [
      {
@@ -27,7 +27,7 @@ export const adminMenu = [
     icon: ShoppingCart,
   },
   {
-    name: "Inspection Requests",
+    name: "Inspections & Reports",
     path: "/admin/inspections",
     icon: ClipboardCheck,
   },
@@ -69,7 +69,7 @@ export const dealerMenu = [
     icon: CreditCard,
   },
   {
-    name: "Inspection Requests",
+    name: "Vehicle Requests",
     path: "/dealer/inspections",
     icon: ClipboardCheck,
   },
@@ -85,11 +85,7 @@ export const customerMenu = [
     path: "/customer/dashboard",
     icon: LayoutDashboard,
   },
-  {
-    name: "Browse Vehicles",
-    path: "/customer/vehicles",
-    icon: Car,
-  },
+  { name: "Wishlist", path: "/customer/wishlist", icon: Heart },
   {
     name: "My Rentals",
     path: "/customer/rentals",
@@ -101,7 +97,7 @@ export const customerMenu = [
     icon: ShoppingCart,
   },
   {
-    name: "Inspection Requests",
+    name: "Vehicle Requests",
     path: "/customer/inspections",
     icon: ClipboardCheck,
   },
