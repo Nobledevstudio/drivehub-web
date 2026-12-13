@@ -1,8 +1,1 @@
-
-const InspectionRequest = () => {
-  return (
-    <div>InspectionRequest</div>
-  )
-}
-
-export default InspectionRequest
+export { default } from "../VehicleRequests";
