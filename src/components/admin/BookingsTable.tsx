@@ -249,7 +249,7 @@ const BookingsTable = ({ bookings }: BookingsTableProps) => {
                                                     className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
                                                     title="More Actions"
                                                 >
-                                                    <MoreVertical size={19} />
+                                                    <MoreVertical size={18} />
                                                 </button>
 
                                                 {openMenu === booking._id && (
@@ -375,7 +375,7 @@ const BookingsTable = ({ bookings }: BookingsTableProps) => {
                                         className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
                                         title="More Actions"
                                     >
-                                        <MoreVertical size={19} />
+                                        <MoreVertical size={18} />
                                     </button>
 
                                     {openMenu === booking._id && (
