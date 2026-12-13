@@ -1,7 +1,21 @@
+import Button from "./ui/Button";
+import { buttonClasses } from "./ui/buttonStyles";
 import type React from "react"
+import { useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
 import { assets } from "../assets/asset"
 
 const Hero: React.FC = () => {
+  const navigate = useNavigate()
+  const [query, setQuery] = useState("")
+
+  // Opens listings with the search applied; an empty search shows all cars.
+  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const q = query.trim()
+    navigate(q ? `/listings?${new URLSearchParams({ q })}` : "/listings")
+  }
+
   return (
     <section className="w-full">
 
@@ -29,30 +43,36 @@ const Hero: React.FC = () => {
             </p>
 
             {/* SEARCH BAR */}
-            <div className="mt-2 flex flex-col sm:flex-row gap-3 p-2 bg-white rounded-xl shadow-md border border-gray-100">
+            <form
+              role="search"
+              onSubmit={handleSearch}
+              className="mt-2 flex flex-col sm:flex-row gap-3 p-2 bg-white rounded-xl shadow-md border border-gray-100 focus-within:ring-2 focus-within:ring-amber-400">
 
               <input
-                type="text"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                aria-label="Search vehicles"
                 placeholder="Search by brand, model, or location (e.g. Toyota Camry Lagos)"
                 className="flex-1 px-4 py-3 outline-none text-sm"
               />
 
-              <button className="px-6 py-3 bg-amber-400 text-black font-semibold rounded-lg hover:bg-amber-500 transition cursor-pointer font-sans">
+              <Button type="submit">
                 Search
-              </button>
+              </Button>
 
-            </div>
+            </form>
 
             {/* CTA buttons */}
             <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start mt-3">
 
-              <button className="px-6 py-3 bg-black text-white rounded-md font-medium hover:bg-gray-800 transition font-sans">
+              <Link to="/listings" className={buttonClasses({ variant: "secondary" })}>
                 Browse Cars
-              </button>
+              </Link>
 
-              <button className="px-6 py-3 border border-gray-300 text-gray-700 rounded-md font-medium hover:border-amber-400 hover:text-amber-500 transition font-sans">
+              <Button variant="neutral">
                 How It Works
-              </button>
+              </Button>
 
             </div>
 
