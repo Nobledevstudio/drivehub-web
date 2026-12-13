@@ -59,10 +59,10 @@ const App = () => {
           <Route path="/about-us" element={<About />} />
           <Route path="/contact-us" element={<Contact />} />
           <Route path="/car/:id" element={<CarDetails />} />
-          <Route path="/car/:id/book" element={<CarBooking />} />
-          <Route path="/car/:id/inspection" element={<CarInspection />} />
-          <Route path="/car/:id/book/checkout" element={<CheckOutPage />} />
-          <Route path="/car/:id/contact-dealer" element={<ContactDealer />} />
+          <Route path="/car/:id/book" element={<ProtectedRoute allowedRoles={["customer"]}><CarBooking /></ProtectedRoute>} />
+          <Route path="/car/:id/inspection" element={<ProtectedRoute allowedRoles={["customer"]}><CarInspection /></ProtectedRoute>} />
+          <Route path="/car/:id/book/checkout" element={<ProtectedRoute allowedRoles={["customer"]}><CheckOutPage /></ProtectedRoute>} />
+          <Route path="/car/:id/contact-dealer" element={<ProtectedRoute allowedRoles={["customer"]}><ContactDealer /></ProtectedRoute>} />
         </Route>
 
         {/* AUTH LAYOUT */}
