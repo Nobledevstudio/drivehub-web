@@ -1,79 +1,48 @@
+import Button from "../ui/Button";
 import { EyeIcon, EyeOffIcon, LockIcon, MailIcon } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { assets } from "../../assets/asset";
 import { api } from "../../services/api";
 import axios from "axios";
 import toast from "react-hot-toast";
-
-
-type LoginFormData = {
-  email: string;
-  password: string;
-};
-
-interface LoginResponse {
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    role: "dealer" | "admin" | "customer";
-    isApproved: boolean;
-  };
-  token: string;
-};
-
-
+import { saveSession, type Session } from "../../services/authServices";
 
 const LoginForm = () => {
-
-
-  const [passwordVisible, setPasswordVisible] = useState<boolean>(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+  const { state } = useLocation();
 
-  const navigate = useNavigate()
-
-  const handleLogin = async (formData: LoginFormData) => {
+  async function handleLogin() {
+    if (loading) return;
+    setLoading(true);
+    setError("");
     try {
-
-      const res = await api.post<LoginResponse>("/auth/login", {
-        email: formData.email,
-        password: formData.password,
+      const { data } = await api.post<Session>("/auth/login", {
+        email: email.trim(),
+        password,
+      }, { timeout: 15000 });
+      saveSession(data, remember);
+      const target = state?.returnTo;
+      const resume = data.user.role === "customer" && typeof target === "string" &&
+        /^\/car\/[a-z0-9_-]+(?:\/(?:book(?:\/checkout)?|inspection|contact-dealer))?(?:\?[^#]*)?$/i.test(target);
+      navigate(resume ? target : `/${data.user.role}/dashboard`, {
+        replace: true, state: resume && state.saveVehicle ? { saveVehicle: true } : null,
       });
-
-      const { user, token } = res.data;
-
-      // SAVE TOKEN
-      localStorage.setItem("token", token);
-
-      // SAVE USER
-      localStorage.setItem("user", JSON.stringify(user));
-
-      // ROLE REDIRECT
-      if (user.role === "dealer") {
-        navigate("/dealer/dashboard");
-      } else if (user.role === "admin") {
-        navigate("/admin/dashboard");
-      } else {
-        navigate("/customer/dashboard");
-      }
       toast.success("Login successful");
-    } catch (error: unknown) {
-      if (axios.isAxiosError(error)) {
-        console.log(error.response?.data);
-        toast.error(error.response?.data?.message || "Login failed");
-      } else if (error instanceof Error) {
-        toast.error("Something Went Wrong")
-        console.log(error.message);
-      } else {
-        console.log("Unknown error occurred");
-      }
+    } catch (err) {
+      setError(axios.isAxiosError(err)
+        ? err.response?.data?.message || "Unable to sign in. Check your connection and try again."
+        : "Unable to save your session. Check your browser settings.");
+    } finally {
+      setLoading(false);
     }
-
-
-  };
-
+  }
 
   return (
     <div className="w-full max-w-sm mx-auto px-4 sm:px-0">
@@ -88,7 +57,7 @@ const LoginForm = () => {
         </Link>
 
       </div>
-      <h1 className="text-3xl font-semibold">Welcome Back</h1>
+      <h1 className="text-3xl font-semibold font-heading">Welcome Back</h1>
       <p className="text-gray-600 text-sm mt-1">
         Sign in to your DriveHub account
       </p>
@@ -99,10 +68,7 @@ const LoginForm = () => {
         onSubmit={(e) => {
           e.preventDefault();
 
-          handleLogin({
-            email,
-            password,
-          });
+          void handleLogin();
         }}
       >
         {/* Email */}
@@ -115,6 +81,7 @@ const LoginForm = () => {
             <MailIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input
               id="email"
+              autoComplete="username"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -135,6 +102,7 @@ const LoginForm = () => {
             <LockIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
             <input
               id="password"
+              autoComplete="current-password"
               type={passwordVisible ? "text" : "password"}
               placeholder="Enter your password"
               value={password}
@@ -144,6 +112,7 @@ const LoginForm = () => {
             />
             <button
               type="button"
+              aria-label={passwordVisible ? "Hide password" : "Show password"}
               onClick={() => setPasswordVisible(!passwordVisible)}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
             >
@@ -159,7 +128,7 @@ const LoginForm = () => {
         {/* Options */}
         <div className="flex items-center justify-between text-sm">
           <label className="flex items-center gap-2">
-            <input type="checkbox" id="remember" />
+            <input type="checkbox" id="remember" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
             Remember me
           </label>
 
@@ -172,11 +141,10 @@ const LoginForm = () => {
         </div>
 
         {/* Submit */}
-        <button type="submit"
-          className="w-full bg-amber-500 hover:bg-amber-600 text-white py-2 rounded-md font-medium transition cursor-pointer"
-        >
-          Sign In
-        </button>
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <Button type="submit" size="sm" fullWidth disabled={loading} aria-busy={loading}>
+          {loading ? "Signing in..." : "Sign In"}
+        </Button>
 
         {/* Divider */}
         <div className="flex items-center gap-2 text-gray-400 text-sm">
