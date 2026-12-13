@@ -1,8 +1,5 @@
+import CustomerRentals from "../customer/CustomerRentals";
 
-const Bookings = () => {
-  return (
-    <div>Bookings</div>
-  )
+export default function Bookings() {
+  return <CustomerRentals dealer />;
 }
-
-export default Bookings
