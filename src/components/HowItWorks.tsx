@@ -1,3 +1,4 @@
+import Button from "./ui/Button";
 import React from "react"
 import { Search, CalendarDays, CreditCard, Car } from "lucide-react"
 
@@ -113,9 +114,9 @@ const HowItWorks: React.FC = () => {
             Browse available cars and experience a smarter way to rent or buy.
           </p>
 
-          <button className="bg-amber-500 hover:bg-amber-600 text-white px-10 py-4 rounded-xl text-lg font-medium transition shadow-md hover:shadow-lg font-sans">
+          <Button size="lg" className="shadow-md hover:shadow-lg">
             Browse Cars
-          </button>
+          </Button>
         </div>
 
       </div>
