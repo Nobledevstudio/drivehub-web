@@ -1,3 +1,5 @@
+import { saveSession } from "../../services/authServices";
+import Button from "../ui/Button";
 import { Link, useNavigate } from "react-router-dom"
 import RoleSelect from "../RoleSelect"
 import { EyeIcon, EyeOffIcon, LockIcon, MailIcon, User } from "lucide-react"
@@ -62,11 +64,7 @@ const SignUpForm = () => {
         return;
       }
 
-      localStorage.setItem('token', token)
-      localStorage.setItem('user', JSON.stringify(user))
-
-      // SET GLOBAL AXIOS HEADER
-      api.defaults.headers.common.Authorization = `Bearer ${token}`;
+      saveSession({ user, token }, true)
 
       //ROLE ROUTING
 
@@ -109,7 +107,7 @@ const SignUpForm = () => {
         </Link>
 
       </div>
-      <h1 className="text-3xl font-semibold">Create Your Account</h1>
+      <h1 className="text-3xl font-semibold font-heading">Create Your Account</h1>
       <p className="text-gray-600 text-sm mt-1">
         Join DriveHub in a few easy steps
       </p>
@@ -197,12 +195,9 @@ const SignUpForm = () => {
         </div>
 
         {/* Submit */}
-        <button
-          type="submit"
-          className="w-full bg-amber-500 hover:bg-amber-600 text-white py-2 rounded-md font-medium transition"
-        >
+        <Button type="submit" size="sm" fullWidth>
           Sign Up
-        </button>
+        </Button>
 
         {/* Divider */}
         <div className="flex items-center gap-2 text-gray-400 text-sm">
