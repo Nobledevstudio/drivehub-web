@@ -1,303 +1,177 @@
-import { useParams } from "react-router-dom";
-import { carData } from "../data/carData";
+import { useEffect, useState, type FormEvent } from "react";
+import axios from "axios";
+import toast from "react-hot-toast";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, CalendarDays, MapPin, ShieldCheck } from "lucide-react";
+import { api } from "../services/api";
+import { useCar } from "../hooks/useCar";
+import type { CarItem } from "../data/carData";
+import { formatNaira } from "../utils/carFilters";
+import Button from "../components/ui/Button";
+import CarLoadFallback from "../components/CarLoadFallback";
 import CarImageGallery from "../components/CarImageGallery";
-import { Calendar, ChevronDown, FileQuestionIcon, Fuel, MapPin, Settings, ShieldCheck, ShieldIcon, Star } from "lucide-react";
-import "react-datepicker/dist/react-datepicker.css";
-import { useState } from "react";
-import { DatePicker } from "react-datepicker";
 
-const CarInspection = () => {
+const field = "mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-300";
+const slots = Array.from({ length: 48 }, (_, i) =>
+  String(Math.floor(i / 2)).padStart(2, "0") + (i % 2 ? ":30" : ":00"));
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const display = new Intl.DateTimeFormat(undefined, {
+  weekday: "short", day: "numeric", month: "short", year: "numeric",
+  hour: "numeric", minute: "2-digit", timeZoneName: "short",
+});
 
-
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [time, setTime] = useState<Date | null>(null);
-  const [notes, setNotes] = useState("");
-  const maxLength = 500;
-
-
-  const { id } = useParams();
-
-  const car = carData.find((car) => car._id === id);
-
-  if (!car) {
-    return <div className="p-6 text-red-500">Car not found</div>;
-  }
-
-
-  return (
-    <section className="max-w-7xl mx-auto px-4 py-10">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* -----------Left Column-------*/}
-        <div>
-          <CarImageGallery car={car} />
-          {/* ----- Car More Details ----- */}
-          <div className="border border-gray-100 mt-5 rounded-lg p-5 space-y-6">
-
-            {/* TOP SECTION */}
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-
-              {/* LEFT INFO */}
-              <div className="space-y-3">
-
-                <h1 className="text-xl sm:text-2xl font-semibold">
-                  {car.brand}
-                </h1>
-
-                <h2 className="text-lg sm:text-xl font-semibold text-gray-800">
-                  ₦{car?.pricing?.buy}
-                </h2>
-
-                {/* CAR SPECS */}
-                <div className="flex flex-wrap gap-4 text-sm text-gray-600">
-
-                  <p className="flex items-center gap-1">
-                    <Fuel className="w-4 h-4 text-gray-500" />
-                    {car.fuel}
-                  </p>
-
-                  <p className="flex items-center gap-1">
-                    <Settings className="w-4 h-4 text-gray-500" />
-                    {car.transmission}
-                  </p>
-
-                  <p className="flex items-center gap-1">
-                    <Calendar className="w-4 h-4 text-gray-500" />
-                    {car.year}
-                  </p>
-
-                </div>
-              </div>
-
-              {/* VERIFIED BADGE */}
-              <div className="shrink-0">
-                <span className="bg-green-100 text-green-700 text-xs font-medium px-3 py-1 rounded-full">
-                  Verified Dealer
-                </span>
-              </div>
-
-            </div>
-
-            {/* DIVIDER */}
-            <hr className="border-gray-200" />
-
-            {/* DEALER INFO */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-
-              <div className="space-y-1">
-                <h2 className="text-md font-semibold">
-                  {car.dealer.name}
-                </h2>
-
-                <p className="flex items-center gap-1 text-sm text-gray-600">
-                  <MapPin className="w-4 h-4" />
-                  {car.location}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-1 font-semibold text-sm">
-                <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
-                {car.rating}
-                <span className="text-gray-500 font-normal">
-                  (32 Reviews)
-                </span>
-              </div>
-
-            </div>
-
-            {/* INSPECTION CTA BOX */}
-            <div className="flex items-center justify-between gap-6 border border-gray-200 rounded-lg p-5 bg-gray-50">
-
-              <div className="space-y-1">
-                <h2 className="font-semibold text-gray-800">
-                  Why Request Inspection?
-                </h2>
-
-                <p className="text-sm text-gray-600 leading-relaxed">
-                  Requesting an inspection allows you to physically verify the car's condition and helps you make a confident buying decision.
-                </p>
-              </div>
-
-              <ShieldIcon className="w-12 h-12 text-green-600 shrink-0" />
-
-            </div>
-
-          </div>
-
-        </div>
-        {/* ----------Right Column-------*/}
-        <div className="border border-gray-200 rounded-md px-4 py-6">
-          <div className="flex items-start gap-3  mb-10">
-            <div className="bg-amber-50 text-amber-500 p-2 rounded-full inline-flex items-center justify-center">
-              <Calendar className="w-7 h-7" />
-            </div>
-            <div>
-              <h2 className="text-md sm:text-xl font-semibold">Requestion Inspection</h2>
-              <p className="text-sm">Fill in the deatils below to schedule an inspection for this car</p>
-            </div>
-          </div>
-
-          <form className="w-full">
-            {/* ROW: Date + Time */}
-            <div className="flex flex-col md:flex-row gap-3 w-full">
-
-              {/* Preferred Date */}
-              <div className="flex flex-col flex-1">
-                <label className="text-sm font-medium">Preferred Date</label>
-
-                <div className="relative mt-1 w-full">
-                  <Calendar
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 z-10"
-                    size={18}
-                  />
-
-                  <DatePicker
-                    selected={selectedDate}
-                    onChange={(date: Date | null) => setSelectedDate(date)}
-                    placeholderText="Select date"
-                    dateFormat="dd/MM/yyyy"
-                    minDate={new Date()}
-                    wrapperClassName="w-full"
-                    customInput={
-                      <input className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400" />
-                    }
-                  />
-                </div>
-              </div>
-
-              {/* Preferred Time */}
-              <div className="flex flex-col flex-1">
-                <label className="text-sm font-medium">Preferred Time</label>
-
-                <div className="relative mt-1 w-full">
-                  <ChevronDown
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 z-10"
-                    size={18}
-                  />
-
-                  <DatePicker
-                    selected={time}
-                    onChange={(time: Date | null) => setTime(time)}
-                    showTimeSelect
-                    showTimeSelectOnly
-                    timeIntervals={30}
-                    dateFormat="h:mm aa"
-                    placeholderText="Select time"
-                    wrapperClassName="w-full"
-                    customInput={
-                      <input className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400" />
-                    }
-                  />
-                </div>
-              </div>
-
-            </div>
-            {/* Inspection Location */}
-            <div className="w-full mt-4">
-              <label className="text-sm font-medium">
-                Inspection Location
-              </label>
-
-              <div className="relative mt-1">
-                <MapPin
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 z-10"
-                  size={18}
-                />
-
-                <select className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400">
-                  <option value="">Select Location</option>
-                  <option value="Lagos">Lagos</option>
-                  <option value="Abuja">Abuja</option>
-                  <option value="Port Harcourt">Port Harcourt</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Inspection Type */}
-            <div className="w-full mt-4">
-              <label className="text-sm font-medium">
-                Inspection Type (Optional)
-              </label>
-
-              <div className="relative mt-1">
-                <MapPin
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 z-10"
-                  size={18}
-                />
-
-                <select className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400">
-                  <option value="">Select Inspection Type</option>
-                  <option value="on-site">On-Site Inspection (Dealer Location)</option>
-                  <option value="home">Home Inspection</option>
-                  <option value="virtual">Virtual Inspection</option>
-                  <option value="third-party">Third-Party Inspection Center</option>
-                  <option value="self">Self Inspection</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Additional Notes */}
-            <div className="w-full mt-4">
-              <label className="text-sm font-medium">
-                Additional Notes (Optional)
-              </label>
-
-              <div className="relative mt-1">
-                <textarea
-                  rows={7}
-                  maxLength={maxLength}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. I prefer a clean car, inspection should be in the morning..."
-                  className="w-full pl-4 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
-                />
-
-                <div className="absolute bottom-2 right-0 mr-4 text-xs text-gray-500">
-                  {notes.length}/{maxLength}
-                </div>
-              </div>
-            </div>
-
-            {/* Info Box */}
-            <div className="flex items-start gap-2 py-4 px-6 border border-gray-200 bg-gray-50 rounded-md mt-5">
-              <FileQuestionIcon />
-              <div>
-                <h2 className="text-md font-semibold text-amber-400">
-                  What happens next?
-                </h2>
-                <p className="text-sm text-gray-600 leading-relaxed">
-                  The dealer will review your request and get back to you to confirm the inspection date and time.
-                </p>
-              </div>
-            </div>
-
-            {/* Buttons */}
-            <div className="flex gap-3 mt-8">
-              <button
-                type="button"
-                className="flex-1 py-2 border border-gray-300 text-gray-600 rounded-md hover:bg-gray-100 transition"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="submit"
-                className="flex-2 py-2 bg-amber-400 text-white rounded-md hover:bg-amber-500 transition"
-              >
-                Submit Request
-              </button>
-            </div>
-
-            {/* Trust Note */}
-            <p className="flex items-center justify-center gap-2 text-xs text-gray-700 mt-8 text-center">
-              <ShieldCheck />
-              Your information is secure and will not be shared with third parties.
-            </p>
-
-          </form>
-        </div>
-      </div>
-    </section>
-  )
+interface OpenInspection {
+  scheduledAt: string;
+  status: "pending" | "confirmed";
+  location: string;
 }
 
-export default CarInspection
+function InspectionForm({car}: {car: CarItem}) {
+  const navigate = useNavigate();
+  const [existing, setExisting] = useState<OpenInspection | null>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+  const [location, setLocation] = useState(car.location || "");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get("/vehicle-requests/inspection/" + car._id, {signal:controller.signal, timeout:15000})
+      .then(({data}) => {
+        if (data.data === undefined) throw new Error("Missing inspection result");
+        if (!controller.signal.aborted) setExisting(data.data);
+      }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    const timer = window.setInterval(() => setNow(new Date()), 30000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [car._id, attempt]);
+
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const times = slots.filter(slot => {
+    const instant = new Date(date + "T" + slot);
+    return instant > now && instant.toTimeString().slice(0, 5) === slot;
+  });
+  const appointment = times.includes(time) ? new Date(date + "T" + time) : null;
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    if (!appointment || appointment <= new Date()) return setError("Choose a future time.");
+    if (!location.trim()) return setError("Enter a preferred location.");
+    const method = new FormData(event.currentTarget).get("method");
+    setBusy(true);
+    setError("");
+    try {
+      await api.post("/vehicle-requests", {
+        carId: car._id, kind: "inspection", scheduledAt: appointment.toISOString(),
+        location: location.trim(), method, notes: notes.trim(),
+      }, {timeout:15000});
+      toast.success("Inspection requested. Awaiting dealer confirmation.");
+      navigate("/customer/inspections", {replace:true});
+    } catch (err) {
+      const response = axios.isAxiosError(err) ? err.response : undefined;
+      setError(response?.data?.message || "Could not verify submission. Check Vehicle Requests before retrying.");
+      setBusy(false);
+      if (response?.status === 409) setAttempt(n => n + 1);
+    }
+  }
+
+  const inbox = <Link className="font-semibold underline" to="/customer/inspections">View vehicle requests</Link>;
+  if (failed) return <div role="alert" className="space-y-3">
+    <p>Could not check your existing requests.</p>
+    <Button size="sm" onClick={() => {setFailed(false); setAttempt(n => n + 1);}}>Retry</Button>
+  </div>;
+  if (existing === undefined) return <p role="status">Checking inspection requests…</p>;
+  if (existing) return <div className="space-y-4">
+    <h2 className="font-heading text-xl font-semibold">Inspection {existing.status}</h2>
+    <p>You already have an open request for this vehicle.</p>
+    <div className="rounded-xl bg-amber-50 p-4 font-medium">{display.format(new Date(existing.scheduledAt))}<br/>{existing.location}</div>
+    {inbox}
+  </div>;
+  if (car.listingType !== "buy" || car.status !== "available") return <p>Inspections are only available for vehicles currently for sale.</p>;
+
+  return <form onSubmit={submit} className="space-y-5 text-sm">
+    <div className="flex items-center gap-3">
+      <CalendarDays className="size-11 shrink-0 rounded-full bg-amber-50 p-2.5 text-amber-600"/>
+      <div><h2 className="font-heading text-xl font-bold">Preferred appointment</h2>
+        <p className="text-gray-600">Times shown in {zone}.</p></div>
+    </div>
+    <fieldset disabled={busy} className="min-w-0 space-y-4 font-medium">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="min-w-0">Preferred date
+          <input className={field} type="date" required min={today} value={date} onChange={e => {
+            setDate(e.target.value); setTime(""); setError("");
+          }}/>
+        </label>
+        <label className="min-w-0">Preferred time
+          <select required className={field} value={appointment ? time : ""} disabled={!times.length} onChange={e => {
+            setTime(e.target.value); setError("");
+          }}>
+            <option value="">{date ? "Select time" : "Choose a date first"}</option>
+            {times.map(slot => <option key={slot} value={slot}>{new Date(date + "T" + slot).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</option>)}
+          </select>
+        </label>
+      </div>
+      {date && !times.length && <p role="status">No future times on this date. Choose a later day.</p>}
+      <label className="block">Inspection type (optional)
+        <select className={field} name="method">
+          <option value="">No preference</option>
+          <option value="on-site">At the dealership</option>
+          <option value="home">Home inspection</option>
+          <option value="virtual">Virtual inspection</option>
+          <option value="third-party">Third-party inspection centre</option>
+          <option value="self">Self inspection</option>
+        </select>
+      </label>
+      <label className="block">Preferred location
+        <input className={field} required maxLength={120} value={location} placeholder="City or meeting area" onChange={e => setLocation(e.target.value)}/>
+      </label>
+      <label className="block">Notes for the dealer (optional)
+        <textarea rows={3} className={field} maxLength={500} value={notes} placeholder="Anything you’d like to check during the inspection?" onChange={e => setNotes(e.target.value)}/>
+        <span className="block text-right text-xs font-normal text-gray-500">{notes.length}/500</span>
+      </label>
+    </fieldset>
+    <div className="rounded-xl bg-amber-50 p-4" aria-live="polite">
+      <p className="font-semibold">{appointment ? display.format(appointment) : "Awaiting your date and time"}</p>
+      <p className="mt-1 text-gray-700">The dealer must confirm your appointment. Sending a request does not reserve the vehicle.</p>
+    </div>
+    {error && <div role="alert" className="text-red-700">{error} {inbox}</div>}
+    <div className="flex flex-wrap gap-3">
+      <Button disabled={busy} variant="neutral" onClick={() => navigate("/car/" + car._id)}>Cancel</Button>
+      <Button className="flex-1" disabled={busy || !appointment || !location.trim()} type="submit">{busy ? "Sending…" : "Request inspection"}</Button>
+    </div>
+    <p className="flex items-center gap-2 text-xs text-gray-600"><ShieldCheck size={18} className="shrink-0"/>Your name and email will be shared with the dealer.</p>
+  </form>;
+}
+
+export default function CarInspection() {
+  const {id} = useParams();
+  const {car, state, reload} = useCar(id);
+  if (state !== "ready" || !car) return <CarLoadFallback state={state === "ready" ? "not-found" : state} onRetry={reload}/>;
+  return <section className="mx-auto max-w-7xl space-y-5 px-4 py-6 wrap-anywhere sm:py-10">
+    <Link className="inline-flex items-center gap-2 text-sm hover:underline" to={"/car/" + car._id}><ArrowLeft size={16}/>Back to vehicle</Link>
+    <h1 className="font-heading text-2xl font-bold sm:text-3xl">Request inspection</h1>
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="min-w-0 space-y-4">
+        <CarImageGallery key={car._id} car={car}/>
+        <div className="space-y-3 rounded-xl border border-gray-200 p-5 shadow-sm">
+          <h2 className="font-heading text-xl font-bold">{car.year} {car.brand} {car.model}</h2>
+          <p className="font-semibold">{car.pricing?.buy ? formatNaira(car.pricing.buy) : "Price on request"}</p>
+          <p className="text-sm capitalize text-gray-600">{[car.fuel, car.transmission].filter(Boolean).join(" · ")}</p>
+          <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3 font-medium">
+            {car.dealer?.name}
+            {car.dealer?.verified && <span className="rounded-full bg-green-100 px-3 py-1 text-xs text-green-800">Verified dealer</span>}
+          </div>
+          <p className="flex items-center gap-2 text-sm text-gray-600"><MapPin size={16}/>{car.location}</p>
+        </div>
+      </div>
+      <div className="min-w-0 rounded-xl border border-gray-200 p-4 shadow-sm sm:p-6">
+        <InspectionForm car={car} key={car._id}/>
+      </div>
+    </div>
+  </section>;
+}
