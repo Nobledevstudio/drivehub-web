@@ -10,7 +10,7 @@ type RecentActivitiesProps = {
 const RecentActivities = ({activities}: RecentActivitiesProps) => {
     return (
         <div className="bg-white rounded-xl shadow p-6">
-            <h2 className="text-lg font-semibold mb-4">
+            <h2 className="text-lg font-semibold mb-4 font-heading">
                 Recent Activities
             </h2>
 
