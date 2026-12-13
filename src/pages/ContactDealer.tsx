@@ -1,26 +1,38 @@
-import { useParams } from "react-router-dom";
-import { carData } from "../data/carData";
-import { BadgeDollarSign, Car, ChevronDown, Fuel, Headset, Heart, Lock, MailIcon, MapPin, MessageSquareMore, Palette, Phone, SendIcon, Settings, Shield, ShieldCheck, Star, User, User2Icon, Users } from "lucide-react";
+import { api } from "../services/api";
+import { getCurrentUser } from "../services/authServices";
+import { SaveVehicle } from "../components/VehicleTools";
+import { formatNaira } from "../utils/carFilters";
+import Button from "../components/ui/Button";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useCar } from "../hooks/useCar";
+import CarLoadFallback from "../components/CarLoadFallback";
+import { BadgeDollarSign, Car, ChevronDown, Fuel, Headset, Lock, MailIcon, MapPin, MessageSquareMore, Palette, SendIcon, Settings, Shield, ShieldCheck, User, User2Icon, Users } from "lucide-react";
 import { ReactCountryFlag } from "react-country-flag";
 import { useState } from "react";
 
 const ContactDealer = () => {
   const [countryCode, setCountryCode] = useState("+234");
   const [notes, setNotes] = useState("");
+  const navigate = useNavigate();
+  const user = getCurrentUser();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const maxLength = 500;
   const { id } = useParams();
-  const car = carData.find((car) => car._id === id);
+  const { car, state, reload } = useCar(id);
 
-
-  if (!car) {
-    return <div>Car not found</div>;
+  if (state !== "ready" || !car) {
+    return <CarLoadFallback state={state === "ready" ? "not-found" : state} onRetry={reload} />;
   }
+
+  if (car.status === "sold") return <Navigate to={`/car/${id}`} replace />;
+  const price = car.listingType === "rent" ? car.pricing?.rent : car.pricing?.buy;
 
   return (
     <section className="max-w-7xl mx-auto px-4 py-10">
 
       {/* Header */}
-      <h1 className="text-2xl md:text-4xl font-bold">
+      <h1 className="text-2xl md:text-4xl font-bold font-heading">
         Contact Dealer
       </h1>
 
@@ -32,9 +44,10 @@ const ContactDealer = () => {
       <div className="flex flex-col lg:flex-row items-start gap-8 mt-8 border border-gray-200 rounded-md p-4 lg:p-6">
 
         {/* Car Image */}
-        <div className="w-full lg:w-auto">
+        <div className="relative w-full lg:w-auto">
+          <SaveVehicle id={car._id} />
           <img
-            src={car.images[0].url || "https://placehold.co/600x400"}
+            src={car.images?.[0]?.url || "https://placehold.co/600x400"}
             alt={car.brand}
             className="w-full lg:w-96 object-cover rounded-md"
           />
@@ -43,21 +56,14 @@ const ContactDealer = () => {
         {/* Car Info */}
         <div className="flex-1 w-full">
 
-          <h2 className="text-2xl md:text-3xl font-semibold mb-4">
-            {car.brand}
+          <h2 className="text-2xl md:text-3xl font-semibold mb-4 font-heading">
+            {car.brand} {car.model}
           </h2>
 
           {/* Price */}
-          {car?.pricing?.buy ? (
-            <p className="text-xl md:text-2xl font-semibold text-amber-500 mb-4">
-              ₦{car.pricing.buy.toLocaleString()}
-            </p>
-          ) : (
-            <p className="text-xl md:text-2xl font-semibold text-amber-500 mb-4">
-              ₦{car?.pricing?.rent?.toLocaleString()}
-              <span className="text-sm text-gray-500 ml-1">/ per day</span>
-            </p>
-          )}
+          <p className="mb-4 text-xl font-semibold text-brand-text">
+            {price ? formatNaira(price) + (car.listingType === "rent" ? " / day" : "") : "Price on request"}
+          </p>
 
           {/* Specs */}
           <div className="flex flex-wrap gap-4 md:gap-6 mb-6 text-sm">
@@ -88,10 +94,7 @@ const ContactDealer = () => {
               {car.location}
             </p>
 
-            <button className="flex items-center justify-center gap-2 border border-amber-300 px-4 py-2 rounded-md text-amber-500 hover:bg-amber-50 transition">
-              <Heart size={18} />
-              Save Car
-            </button>
+
 
           </div>
 
@@ -104,10 +107,22 @@ const ContactDealer = () => {
         {/* CONTACT FORM */}
         <div className="w-full lg:flex-2 border border-gray-200 rounded-2xl px-4 sm:px-6 py-6">
 
-          <form>
+          <form onSubmit={async event => {
+            event.preventDefault();
+            if (busy) return;
+            const phone = String(new FormData(event.currentTarget).get("phone") ?? "").trim();
+            setBusy(true);
+            try {
+              await api.post("/vehicle-requests", { kind: "message", carId: id, notes, phone: phone ? countryCode + phone : "" });
+              navigate("/customer/inspections", { replace: true });
+            } catch {
+              setError("Could not send your message. Please try again.");
+              setBusy(false);
+            }
+          }}>
 
-            <h3 className="text-xl md:text-2xl font-semibold mb-2">
-              <SendIcon size={22} className="text-amber-500 inline-block mr-2" />
+            <h3 className="text-xl md:text-2xl font-semibold mb-2 font-heading">
+              <SendIcon size={20} className="text-amber-500 inline-block mr-2" />
               Send a Message
             </h3>
 
@@ -123,7 +138,7 @@ const ContactDealer = () => {
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <input
                   type="text"
-                  placeholder="Enter your full name"
+                  value={user?.name ?? ""} readOnly aria-label="Full name"
                   className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-400 outline-none"
                 />
               </div>
@@ -167,7 +182,7 @@ const ContactDealer = () => {
 
                 {/* Phone Input */}
                 <input
-                  type="tel"
+                  type="tel" name="phone" maxLength={24} aria-label="Phone"
                   placeholder="801 234 5678"
                   className="w-full px-3 py-2 border-0 focus:outline-none"
                 />
@@ -183,7 +198,7 @@ const ContactDealer = () => {
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                 <input
                   type="email"
-                  placeholder="Enter your email"
+                  value={user?.email ?? ""} readOnly aria-label="Email"
                   className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-400 outline-none"
                 />
               </div>
@@ -194,7 +209,7 @@ const ContactDealer = () => {
               <label className="text-sm font-medium">Your Message</label>
 
               <div className="relative mt-1">
-                <textarea
+                <textarea required aria-label="Message"
                   rows={7}
                   maxLength={maxLength}
                   value={notes}
@@ -216,17 +231,15 @@ const ContactDealer = () => {
             </p>
 
             {/* Submit */}
-            <button className="w-full mt-4 py-3 bg-amber-500 text-white rounded-lg font-semibold hover:bg-amber-600 transition flex items-center justify-center gap-2">
+            {error && <p role="alert" className="text-red-700">{error}</p>}
+            <Button type="submit" disabled={busy || !notes.trim()} fullWidth className="mt-4">
               <SendIcon size={18} />
               Send Message
-            </button>
+            </Button>
 
             <p className="text-xs text-center mt-4 text-gray-600 flex flex-wrap justify-center gap-1">
               <ShieldCheck className="w-4 h-4" />
-              By proceeding you agree to
-              <span className="text-amber-500">Terms & Conditions</span>
-              and
-              <span className="text-amber-500">Privacy Policy</span>
+              Your contact details will be shared with this dealer.
             </p>
 
           </form>
@@ -238,53 +251,21 @@ const ContactDealer = () => {
           {/* Dealer Info */}
           <div className="border border-gray-200 rounded-2xl px-6 py-4">
 
-            <h3 className="text-xl font-semibold mb-3">
-              <User2Icon className="text-amber-500 inline-block mr-2" size={22} />
+            <h3 className="text-xl font-semibold mb-3 font-heading">
+              <User2Icon className="text-amber-500 inline-block mr-2" size={20} />
               Dealer Information
             </h3>
 
-            <h2 className="text-lg font-semibold">{car.dealer.name}</h2>
+            <h2 className="text-lg font-semibold font-heading">{car.dealer?.name}</h2>
 
             <span className="inline-block mt-2 bg-green-100 text-green-700 text-xs px-3 py-1 rounded-full">
-              Verified Dealer
+              {car.dealer?.verified ? "Verified Dealer" : "Dealer"}
             </span>
 
-            <div className="flex items-center gap-2 mt-3">
-              <Star className="text-amber-500 w-4 h-4" />
-              <Star className="text-amber-500 w-4 h-4" />
-              <Star className="text-amber-500 w-4 h-4" />
-              <Star className="text-amber-500 w-4 h-4" />
-
-              <p className="text-sm font-semibold ml-2">
-                {car.rating} <span className="text-gray-500">(126 reviews)</span>
-              </p>
-            </div>
-
-            <hr className="my-4 border border-gray-200" />
-
-            <div className="space-y-3 text-sm">
-
-              <p className="flex items-center gap-2">
-                <Phone className="text-amber-500 w-4 h-4" />
-                +2349077654323
-              </p>
-
-              <p className="flex items-center gap-2">
-                <MailIcon className="text-amber-500 w-4 h-4" />
-                sales@olamotors.ng
-              </p>
-
-              <p className="flex items-center gap-2">
-                <MapPin className="text-amber-500 w-4 h-4" />
-                Lekki, Lagos
-              </p>
-
-            </div>
-
-            <button className="w-full mt-5 py-3 border-2 border-amber-500 text-amber-500 hover:bg-amber-500 hover:text-white rounded-lg cursor-pointer">
-              View Dealer Profile
-            </button>
-
+            <p className="mt-4 flex items-center gap-2 text-sm">
+              <MapPin className="size-4 text-amber-500" />{car.location}
+            </p>
+            <p className="mt-3 text-sm text-gray-600">Your message goes to this listing’s dealer. They can reply using your account email or the phone number you provide.</p>
           </div>
 
           {/* WHY VERIFIED (RESTORED) */}
@@ -331,9 +312,9 @@ const ContactDealer = () => {
               </div>
             </div>
 
-            <button className="w-full mt-4 py-3 border-2 border-amber-500 text-amber-500 hover:bg-amber-500 hover:text-white rounded-lg cursor-pointer">
+            <Button onClick={() => navigate("/contact-us")} variant="outline" fullWidth className="mt-4">
               Contact Support
-            </button>
+            </Button>
 
           </div>
 
