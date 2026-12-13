@@ -1,3 +1,4 @@
+import type { CarItem } from "../data/carData";
 // services/adminService.js
 import type { User } from "../pages/admin/Users";
 import { api } from "./api";
@@ -33,12 +34,34 @@ export const getUsers = async (): Promise<User[]> => {
   return response.data.users;
 };
 
+export type UserInput = Pick<User, "name" | "email" | "phone" | "role" | "status"> & { password?: string };
+
+export async function saveUser(input: UserInput, id?: string): Promise<User> {
+  const response = id
+    ? await api.patch("/admin/users/" + id, input)
+    : await api.post("/admin/users", input);
+  return response.data.user;
+}
+
+export async function deleteUser(id: string) {
+  await api.delete("/admin/users/" + id);
+}
+
 export const getCarsStats = async () => {
   const response = await api.get("/admin/cars/stats");
   return response.data.data;
 };
 
-export const getAllCars = async () => {
+export async function moderateVehicle(car: CarItem, change: { status: CarItem["status"] } | { approvalStatus: CarItem["approvalStatus"] }): Promise<CarItem> {
+  const response = await api.patch("/admin/cars/" + car._id, { ...change, updatedAt: car.updatedAt });
+  return response.data.data;
+}
+
+export async function deleteVehicle(id: string) {
+  await api.delete("/cars/delete/" + id);
+}
+
+export const getAllCars = async (): Promise<CarItem[]> => {
   const response = await api.get("/admin/cars");
   return response.data.data;
 };
