@@ -1,7 +1,8 @@
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { getCurrentUser } from "../../services/authServices";
 import { adminMenu, customerMenu, dealerMenu } from "./menu";
-import { LogOut, X } from "lucide-react";
+import LogoutButton from "../auth/LogoutButton";
+import { House, X } from "lucide-react";
 
 interface SidebarProps {
     isOpen: boolean;
@@ -31,9 +32,14 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
             >
                 {/* Logo */}
                 <div className="flex items-center justify-between border-b border-gray-300 p-5">
-                    <h1 className="text-2xl font-bold">
+                    <Link
+                        to="/"
+                        onClick={onClose}
+                        aria-label="DriveHub home"
+                        className="rounded-md text-2xl font-bold font-heading focus-visible:ring-2 focus-visible:ring-amber-500"
+                    >
                         Drive<span className="text-amber-500">Hub</span>
-                    </h1>
+                    </Link>
 
                     {/* Close button - mobile only */}
                     <button
@@ -59,7 +65,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                                 className={({ isActive }) =>
                                     `flex items-center gap-3 rounded-md px-3 py-2 transition ${
                                         isActive
-                                            ? "bg-amber-400 text-white"
+                                            ? "bg-brand text-on-brand"
                                             : "text-gray-600 hover:bg-gray-100"
                                     }`
                                 }
@@ -73,13 +79,15 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
 
                 {/* Footer */}
                 <div className="border-t border-gray-200 p-4">
-                    <button
-                        type="button"
-                        className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-gray-600 hover:bg-gray-100"
+                    <Link
+                        to="/"
+                        onClick={onClose}
+                        className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-gray-600 hover:bg-gray-100 focus-visible:ring-2 focus-visible:ring-amber-500"
                     >
-                        <LogOut size={20} />
-                        Logout
-                    </button>
+                        <House size={20} aria-hidden="true" />
+                        Back to home
+                    </Link>
+                    <LogoutButton sidebar />
                 </div>
             </aside>
         </>
