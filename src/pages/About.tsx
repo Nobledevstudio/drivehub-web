@@ -1,3 +1,4 @@
+import Button from "../components/ui/Button";
 import { ArrowRight, Store, UserRound } from "lucide-react";
 import { assets } from "../assets/asset";
 import WhyChoose from "../components/WhyChoose";
@@ -51,10 +52,10 @@ const About = () => {
                         and quality vechiles across nigeria
                     </p>
                     <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start mt-3">
-                        <button className="flex items-center px-6 py-3 bg-black text-white rounded-md font-medium hover:bg-gray-800 transition font-sans">
-                            Browse Cars <ArrowRight size={18} className="ml-1" />
-                        </button>
-                        <button className="px-6 py-3 border border-gray-300 text-gray-700 rounded-md font-medium hover:border-amber-400 hover:text-amber-500 transition font-sans">Join as Dealer</button>
+                        <Button variant="secondary">
+                            Browse Cars <ArrowRight size={18} />
+                        </Button>
+                        <Button variant="neutral">Join as Dealer</Button>
                     </div>
 
 
@@ -158,7 +159,7 @@ const About = () => {
                                 </div>
 
                                 {/* title */}
-                                <h2 className="text-xl font-bold text-black mb-2">
+                                <h2 className="text-xl font-bold text-black mb-2 font-heading">
                                     {item.title}
                                 </h2>
 
@@ -168,10 +169,10 @@ const About = () => {
                                 </p>
 
                                 {/* button */}
-                                <button className="flex items-center gap-2 mx-auto px-6 py-3 bg-black text-white rounded-full font-medium hover:bg-gray-800 transition">
+                                <Button variant="secondary" pill className="mx-auto">
                                     {item.button}
                                     <ArrowRight size={18} />
-                                </button>
+                                </Button>
 
                             </div>
                         );
