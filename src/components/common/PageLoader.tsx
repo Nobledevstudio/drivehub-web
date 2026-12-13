@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 import { assets } from "../../assets/asset";
 
 interface PageLoaderProps {
@@ -11,6 +11,8 @@ const PageLoader = ({
   description = "Please wait while we prepare everything.",
 }: PageLoaderProps) => {
   return (
+    // reducedMotion="user" turns off the looping transform animations when the OS asks for less motion.
+    <MotionConfig reducedMotion="user">
     <motion.div
       className="fixed inset-0 z-9999 flex flex-col items-center justify-center bg-[#121417]"
       initial={{ opacity: 0 }}
@@ -92,6 +94,7 @@ const PageLoader = ({
         />
       </div>
     </motion.div>
+    </MotionConfig>
   );
 };
 
