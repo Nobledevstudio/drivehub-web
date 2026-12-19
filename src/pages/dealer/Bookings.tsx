@@ -1,5 +1,5 @@
-import CustomerRentals from "../customer/CustomerRentals";
+import DealerRecords from "./DealerRecords";
 
 export default function Bookings() {
-  return <CustomerRentals dealer />;
+  return <DealerRecords payments={false}/>;
 }
