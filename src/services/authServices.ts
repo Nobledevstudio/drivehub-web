@@ -4,11 +4,15 @@ export interface SessionUser {
   id: string;
   name: string;
   email: string;
+  phone?: string;
   role: "admin" | "customer" | "dealer";
   isApproved: boolean;
   wishlist?: string[];
   profileImage?: string;
   avatar?: string;
+  /** Dealers only: details given at sign-up. */
+  businessName?: string;
+  location?: string;
 }
 
 export interface Session {
@@ -73,6 +77,15 @@ export function saveSession({ token, user }: Session, remember: boolean) {
   removeKeys(localStorage);
   storage.setItem("user", JSON.stringify(user));
   storage.setItem("token", token);
+  window.dispatchEvent(new Event("drivehub-session"));
+}
+
+/** Swaps in a new token (after a password change) in whichever storage holds the current one. */
+export function replaceToken(oldToken: string, token: string, user: SessionUser) {
+  const current = readSession();
+  if (current?.token !== oldToken || !token) return;
+  current.storage.setItem("token", token);
+  current.storage.setItem("user", JSON.stringify(user));
   window.dispatchEvent(new Event("drivehub-session"));
 }
 
