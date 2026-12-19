@@ -75,8 +75,14 @@ export const getPurchasesStats = async () => {
   const response = await api.get("/admin/purchases/stats");
   return response.data.data;
 };
-export const getAdminBookings = async () => {
-  const response = await api.get("/admin/bookings");
+export const decideRental = async (id: string, updatedAt: string, decision: "approve" | "reject") => {
+  const response = await api.patch("/admin/bookings/" + id, { decision, updatedAt }, { timeout: 15000 });
+  return response.data.data;
+};
+
+export const getAdminBookings = async (signal?: AbortSignal) => {
+  const response = await api.get("/admin/bookings", { signal, timeout: 15000 });
+  if (!Array.isArray(response.data.data)) throw new Error("Invalid rentals response");
   return response.data.data;
 };
 export const getAdminPurchases = async () => {
