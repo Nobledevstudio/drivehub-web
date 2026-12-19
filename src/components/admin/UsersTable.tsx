@@ -4,8 +4,11 @@ import {
     Eye,
     Pencil,
     Trash2,
+    Building2,
+    MapPin,
 } from "lucide-react";
 import type { User } from "../../pages/admin/Users";
+import UserAvatar from "../ui/UserAvatar";
 
 interface UsersTableProps {
     users: User[];
@@ -22,6 +25,17 @@ const statusColors: Record<string, string> = {
     banned: "bg-red-100 text-red-700",
     pending: "bg-yellow-100 text-yellow-700",
 };
+
+/** Dealer business details from sign-up, so admins can review applications. */
+function DealerBusiness({ user }: { user: User }) {
+    if (user.role !== "dealer" || (!user.businessName && !user.location)) return null;
+    return (
+        <div className="mt-1 space-y-0.5 text-sm text-gray-500">
+            {user.businessName && <p className="flex items-center gap-1.5 font-medium text-gray-700"><Building2 size={14} className="shrink-0" aria-hidden="true" /><span className="truncate">{user.businessName}</span></p>}
+            {user.location && <p className="flex items-center gap-1.5"><MapPin size={14} className="shrink-0" aria-hidden="true" /><span className="truncate">{user.location}</span></p>}
+        </div>
+    );
+}
 
 function UserActions({ user, onAction }: { user: User; onAction: UsersTableProps["onAction"] }) {
     const id = useId();
@@ -54,7 +68,7 @@ function UserActions({ user, onAction }: { user: User; onAction: UsersTableProps
                 className="fixed inset-auto m-0 w-48 rounded-lg border border-gray-200 bg-white shadow-lg">
                 <button type="button" onClick={() => choose("view")}
                     className="flex w-full items-center gap-3 px-4 py-3 text-sm hover:bg-gray-50">
-                    <Eye size={16} /> View Details
+                    <Eye size={16} /> {user.role==="dealer" && user.status==="pending" ? "Review dealer" : "View Details"}
                 </button>
                 {user.role !== "admin" && <>
                     <button type="button" onClick={() => choose("edit")}
@@ -126,11 +140,7 @@ const UsersTable = ({ users, onAction }: UsersTableProps) => {
                                         {/* User */}
                                         <td className="border border-gray-200 px-5 py-4">
                                             <div className="flex items-center gap-3">
-                                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-700">
-                                                    {user.name
-                                                        .charAt(0)
-                                                        .toUpperCase()}
-                                                </div>
+                                                <UserAvatar user={user} size="size-11 text-sm" />
 
                                                 <div className="min-w-0">
                                                     <p className="truncate font-semibold text-gray-900">
@@ -157,6 +167,8 @@ const UsersTable = ({ users, onAction }: UsersTableProps) => {
                                                 <p className="mt-1 text-sm text-gray-500">
                                                     {user.phone}
                                                 </p>
+
+                                                <DealerBusiness user={user} />
 
                                                 <span
                                                     className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
@@ -225,11 +237,7 @@ const UsersTable = ({ users, onAction }: UsersTableProps) => {
                             {/* Top section */}
                             <div className="flex items-start justify-between gap-3">
                                 <div className="flex min-w-0 items-center gap-3">
-                                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-700">
-                                        {user.name
-                                            .charAt(0)
-                                            .toUpperCase()}
-                                    </div>
+                                    <UserAvatar user={user} size="size-11 text-sm" />
 
                                     <div className="min-w-0">
                                         <p className="truncate font-semibold text-gray-900">
@@ -257,6 +265,8 @@ const UsersTable = ({ users, onAction }: UsersTableProps) => {
                                 <p className="mt-1 text-sm text-gray-500">
                                     {user.phone}
                                 </p>
+
+                                <DealerBusiness user={user} />
 
                                 <span
                                     className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
