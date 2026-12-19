@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { getAllCars } from "../../services/adminServices";
 import type { CarItem } from "../../data/carData";
-import PageLoader from "../../components/common/PageLoader";
+import { FilterBarSkeleton, HeaderSkeleton, LoadingRegion, TableSkeleton, TileSkeleton } from "../../components/common/PageSkeletons";
 import Button from "../../components/ui/Button";
 import VehiclesTable from "../../components/admin/VechiclesTables";
 import { approvals, availability, carName, exportVehicles, isActive } from "../../components/admin/vehicleList";
@@ -30,7 +30,14 @@ export default function Vehicles() {
     return () => { current = false; };
   }, [attempt]);
 
-  if (state === "loading") return <PageLoader title="Loading Vehicles" description="Fetching vehicle listings..." />;
+  if (state === "loading") return (
+    <LoadingRegion label="Loading vehicles…" className="@container w-full space-y-5">
+      <HeaderSkeleton title={<h2 className="font-heading text-2xl font-semibold text-gray-900">Vehicles</h2>} actions={0} />
+      <TileSkeleton className="grid grid-cols-2 gap-3 @[900px]:grid-cols-5" />
+      <FilterBarSkeleton fields={5} />
+      <TableSkeleton rows={6} columns={6} media />
+    </LoadingRegion>
+  );
   if (state === "error") return (
     <div className="space-y-4 p-8 text-center" role="alert">
       <p>Unable to load vehicles. Please check your connection.</p>
