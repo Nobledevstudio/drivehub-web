@@ -7,6 +7,7 @@ import { SaveVehicle } from "../../components/VehicleTools";
 import { carName, priceLabel } from "../../components/admin/vehicleList";
 import Button from "../../components/ui/Button";
 import { buttonClasses } from "../../components/ui/buttonStyles";
+import { CardGridSkeleton, LoadingRegion } from "../../components/common/PageSkeletons";
 
 export default function Wishlist({ preview = false }: { preview?: boolean }) {
   const { rows, failed, retry } = useWishlist();
@@ -39,7 +40,7 @@ export default function Wishlist({ preview = false }: { preview?: boolean }) {
       <span className="ml-auto text-gray-500">{matches?.length} shown</span>
     </div>}
     {failed ? <div role="alert">Could not load your wishlist. <Button variant="neutral" size="sm" onClick={retry}>Retry</Button></div> :
-      !saved ? <p role="status">Loading saved vehicles…</p> :
+      !saved ? <LoadingRegion label="Loading saved vehicles"><CardGridSkeleton count={3}/></LoadingRegion> :
       !saved.length ? <div className="rounded-xl border border-gray-200 px-4 py-9 text-center">
         <Heart className="mx-auto mb-3 text-amber-500" size={32}/>
         <h3 className="font-heading text-lg font-bold">Save your favourites</h3>
