@@ -6,7 +6,7 @@ export function filterUsers(users: User[], search: string, role: string, status:
     (!role || role === user.role) &&
     (!status || status === user.status) &&
     (!joined || new Date(user.joinedDate).toDateString() === joined.toDateString()) &&
-    (!query || [user.name, user.email, user.phone, user._id].some(value => value?.toLowerCase().includes(query)))
+    (!query || [user.name, user.email, user.phone, user.businessName, user.location, user._id].some(value => value?.toLowerCase().includes(query)))
   );
 }
 
