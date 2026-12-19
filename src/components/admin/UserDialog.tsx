@@ -1,3 +1,4 @@
+import { api } from "../../services/api";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import axios from "axios";
@@ -19,6 +20,8 @@ const titles = { create: "Add New User", view: "User Details", edit: "Edit User"
 const field = "mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100 disabled:bg-gray-50";
 
 export default function UserDialog({ state: { mode, user }, onClose, onSaved }: Props) {
+  const [decision,setDecision] = useState<"approve"|"decline">();
+  const review = mode==="view" && user.role==="dealer" && user.status==="pending";
   const dialog = useRef<HTMLDialogElement>(null);
   const [role, setRole] = useState<User["role"]>(user?.role ?? "customer");
   const [status, setStatus] = useState<User["status"]>(user?.status ?? "active");
@@ -33,13 +36,17 @@ export default function UserDialog({ state: { mode, user }, onClose, onSaved }: 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || mode === "view") return;
+    if (busy || (mode === "view" && (!review || !decision))) return;
     const data = new FormData(event.currentTarget);
     const read = (key: string) => String(data.get(key) ?? "");
     setError("");
     setBusy(true);
     try {
-      if (mode === "delete") {
+      if (mode === "view" && decision) {
+        const {data} = await api.patch("/admin/users/approve-dealer/"+user._id, {decision, reason:read("reason"), updatedAt:user.updatedAt});
+        onSaved(data.user,false);
+        toast.success(decision==="approve" ? "Dealer approved" : "Application declined");
+      } else if (mode === "delete") {
         await deleteUser(user._id);
         onSaved(user, true);
         toast.success("User deleted");
@@ -64,7 +71,7 @@ export default function UserDialog({ state: { mode, user }, onClose, onSaved }: 
       if (!busy) onClose();
     }} className="m-auto max-h-[90dvh] w-[min(94vw,30rem)] overflow-y-auto rounded-2xl bg-white p-6 text-gray-900 shadow-xl backdrop:bg-black/40">
       <div className="mb-5 flex items-center justify-between gap-3">
-        <h2 id="user-dialog-title" className="font-heading text-xl font-bold">{titles[mode]}</h2>
+        <h2 id="user-dialog-title" className="font-heading text-xl font-bold">{review ? "Review dealer application" : titles[mode]}</h2>
         <button type="button" disabled={busy} onClick={onClose} aria-label="Close" className="rounded-lg p-2 hover:bg-gray-100"><X size={18} /></button>
       </div>
       <form onSubmit={submit} className="space-y-5 text-sm">
@@ -72,7 +79,9 @@ export default function UserDialog({ state: { mode, user }, onClose, onSaved }: 
           <dl className="divide-y divide-gray-100">
             {Object.entries({
               Name: user.name, Email: user.email, Phone: user.phone || "Not provided",
+              ...(user.role === "dealer" ? {Business:user.businessName || "Not provided", Location:user.location || "Not provided"} : {}),
               Role: user.role, Status: user.status, Joined: new Date(user.joinedDate).toLocaleString(),
+              ...(user.dealerReview?.at ? {"Last review":(user.dealerReview.decision==="approve"?"Approved":"Declined")+" · "+new Date(user.dealerReview.at).toLocaleDateString(), ...user.dealerReview.reason && {Reason:user.dealerReview.reason}} : {}),
               "User ID": user._id,
             }).map(([key, value]) => (
               <div key={key} className="grid grid-cols-[5rem_1fr] gap-3 py-3">
@@ -97,14 +106,28 @@ export default function UserDialog({ state: { mode, user }, onClose, onSaved }: 
                 <option value="customer">Customer</option><option value="dealer">Dealer</option>
               </select></label>
               <label>Status<select className={field} value={status} onChange={e => setStatus(e.target.value as User["status"])}>
-                <option value="active">Active</option>
+                {(role!=="dealer" || user?.status==="active") && <option value="active">Active</option>}
                 {role === "dealer" && <option value="pending">Pending</option>}
                 <option value="inactive">Inactive</option><option value="banned">Banned</option>
               </select></label>
             </div>
-            {role === "dealer" && <p className="font-normal text-gray-600">Active status approves the dealer for sign-in.</p>}
+            {role === "dealer" && <p className="font-normal text-gray-600">Pending dealers require a separate review. Open Review dealer in the user actions menu.</p>}
           </fieldset>
         )}
+        {review && <fieldset disabled={busy} className="space-y-3 rounded-xl bg-amber-50 p-4">
+          <p>Check the business details and contact information before granting dealer access.</p>
+          {!decision ? <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={()=>setDecision("approve")}>Approve</Button>
+            <Button size="sm" variant="neutral" onClick={()=>setDecision("decline")}>Decline</Button>
+          </div> : <>
+            {decision==="decline" ? <label>Reason for declining<textarea name="reason" className={field} maxLength={300} required/></label> :
+              <p className="font-semibold">Allow this dealer to sign in and submit vehicles?</p>}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" size="sm">{busy?"Saving…":decision==="approve"?"Confirm approval":"Confirm decline"}</Button>
+              <Button size="sm" variant="neutral" onClick={()=>setDecision(undefined)}>Back</Button>
+            </div>
+          </>}
+        </fieldset>}
         {error && <p role="alert" className="text-red-700">{error}</p>}
         <div className="flex flex-wrap justify-end gap-3 border-t border-gray-100 pt-4">
           <Button size="sm" variant="outline" disabled={busy} onClick={onClose}>{mode === "view" ? "Close" : "Cancel"}</Button>
