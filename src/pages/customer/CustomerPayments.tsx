@@ -1,8 +1,6 @@
+import PaymentCenter from "../Payments";
+import Sales from "../Sales";
 
-const CustomerPayments = () => {
-  return (
-    <div>CustomerPayments</div>
-  )
+export default function CustomerPayments() {
+  return <PaymentCenter><Sales payments/></PaymentCenter>;
 }
-
-export default CustomerPayments
