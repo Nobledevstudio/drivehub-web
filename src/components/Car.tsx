@@ -30,7 +30,7 @@ const Car = ({ car }: { car: CarItem }) => {
                         <div className="flex gap-2">
                             {car.listingType === "rent" && (
                                 <span className="bg-brand text-on-brand text-xs font-bold px-2 py-1 rounded-full font-sans">
-                                    For Rent
+                                    {car.status === "rented" ? "Rented" : car.status === "reserved" ? "Reserved" : "For Rent"}
                                 </span>
                             )}
 
