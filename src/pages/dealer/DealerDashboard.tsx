@@ -7,8 +7,9 @@ import { availability, approvals, carName, priceLabel, shortDate, isPublic } fro
 import Button from "../../components/ui/Button";
 import StatCard from "../../components/ui/StatCard";
 import { buttonClasses } from "../../components/ui/buttonStyles";
+import { LoadingRegion, PanelSkeleton, StatCardsSkeleton } from "../../components/common/PageSkeletons";
 
-const titles = { dashboard: "Dashboard", vehicles: "My Vehicles", payments: "Payments", purchases: "Purchases" };
+const titles = { dashboard: "Dashboard", vehicles: "My Vehicles", purchases: "Purchases" };
 const panel = "min-w-0 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5";
 const heading = "font-heading text-lg font-bold";
 const colors = ["bg-emerald-500", "bg-brand", "bg-blue-500", "bg-gray-400"];
@@ -72,7 +73,7 @@ export default function DealerDashboard({ page = "dashboard" }: { page?: keyof t
     </header>
     {query && <Button size="sm" variant="neutral" onClick={() => setSearch("")}>Clear search</Button>}
     {error ? <p role="alert">Could not load your dealership. Please retry.</p> :
-      !data ? <p role="status">Loading your dealership…</p> :
+      !data ? <LoadingRegion label="Loading your dealership" className="space-y-5"><StatCardsSkeleton className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"/><div className="grid gap-5 xl:grid-cols-2"><PanelSkeleton lines={4}/><PanelSkeleton lines={4}/></div></LoadingRegion> :
       <Overview data={data} page={page} query={query} />}
   </div>;
 }
@@ -83,10 +84,10 @@ function Overview({data, page, query}: {data: DealerOverview; page: keyof typeof
   const matches = (...fields: unknown[]) => fields.join(" ").toLowerCase().includes(query);
   const vehicles = data.vehicles.filter(v => matches(carName(v), v.year, v.status, v.approvalStatus, v.location, v.listingType));
   const activity = [
-    ...data.sales.map(t => ({...t, label:"Purchase", path:"purchases", icon:ShoppingBag, customer:t.user?.name})),
-    ...data.rentals.map(t => ({...t, label:"Booking", path:"bookings", icon:CalendarDays, customer:t.user?.name})),
+    ...data.sales.map(t => ({...t, label:"Sale", path:"purchases", icon:ShoppingBag, customer:t.user?.name})),
+    ...data.rentals.map(t => ({...t, status:t.rentalStage ?? t.status, label:"Booking", path:"bookings", icon:CalendarDays, customer:t.user?.name})),
     ...data.requests.map(t => ({...t, label:t.kind, path:"inspections", icon:MessageSquare, customer:undefined, paymentStatus:""})),
-  ].filter(t => (home || (page === "payments" && t.path !== "inspections") || page === t.path)
+  ].filter(t => (home || page === t.path)
     && matches(names.get(t.car), t.customer, t.label, t.status, t.paymentStatus))
     .sort((a,b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
@@ -94,13 +95,13 @@ function Overview({data, page, query}: {data: DealerOverview; page: keyof typeof
     {home && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard title="My Vehicles" value={data.cars} icon={Car}/>
       <StatCard title="Bookings" value={data.bookings} icon={CalendarDays}/>
-      <StatCard title="Purchases" value={data.purchases} icon={ShoppingBag}/>
+      <StatCard title="Sales" value={data.purchases} icon={ShoppingBag}/>
       <StatCard title="Customers" value={data.customers} icon={Users}/>
     </div>}
     {page !== "vehicles" && <div className={home ? "grid gap-5 xl:grid-cols-2" : ""}>
       {home && <InventorySummary vehicles={data.vehicles}/>}
       <section className={panel}>
-        <h2 className={heading}>{home ? "Recent activity" : page === "payments" ? "Booking and purchase payments" : "Purchase history"}</h2>
+        <h2 className={heading}>{home ? "Recent activity" : "Purchase history"}</h2>
         {!activity.length && <p className="mt-5 text-sm text-gray-500">{query ? "No matching activity." : "No activity yet."}</p>}
         <ul className="mt-2 divide-y divide-gray-100">
           {activity.slice(0, home && !query ? 4 : undefined).map(t => {
@@ -110,10 +111,10 @@ function Overview({data, page, query}: {data: DealerOverview; page: keyof typeof
                 <p className="font-medium"><span className="capitalize">{t.label}</span> · {names.get(t.car) || "Unknown vehicle"}</p>
                 <p className="text-xs text-gray-500">{t.customer && t.customer + " · "}{shortDate(t.createdAt)}</p>
               </div>
-              <Badge value={page === "payments" ? t.paymentStatus : t.status}/>
+              <Badge value={t.status}/>
             </>;
             return <li key={t._id} className="text-sm">{home ?
-              <Link className="flex items-center gap-3 py-3 hover:bg-amber-50" to={"/dealer/" + t.path}>{content}</Link> :
+              <Link className="flex items-center gap-3 py-3 hover:bg-amber-50" to={"/dealer/" + t.path + (t.path==="purchases" ? "?sale="+t._id : "")}>{content}</Link> :
               <div className="flex items-center gap-3 py-3">{content}</div>}</li>;
           })}
         </ul>
