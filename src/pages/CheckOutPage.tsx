@@ -6,8 +6,9 @@ import { api } from "../services/api";
 import { getCurrentUser } from "../services/authServices";
 import { useCar } from "../hooks/useCar";
 import CarLoadFallback from "../components/CarLoadFallback";
+import { CheckoutSkeleton } from "../components/CarFlowSkeletons";
 import Button from "../components/ui/Button";
-import { rentalDays, type RentalDraft } from "../utils/rental";
+import { hasRentalCalendar, overlapsRental, rentalDays, type RentalDraft } from "../utils/rental";
 import { formatNaira } from "../utils/carFilters";
 
 export default function CheckOutPage() {
@@ -29,13 +30,14 @@ export default function CheckOutPage() {
   </section>;
 
   if (!draft || state.carId !== id || !rentalDays(draft.startDate, draft.endDate)) return <Navigate to={back} replace />;
-  if (!car || loading !== "ready") return <CarLoadFallback state={loading === "ready" ? "not-found" : loading} onRetry={reload} />;
+  if (!car || loading !== "ready") return <CarLoadFallback state={loading === "ready" ? "not-found" : loading} onRetry={reload} skeleton={<CheckoutSkeleton />} />;
   const rate = car.pricing?.rent ?? 0;
-  if (car.listingType !== "rent" || car.status !== "available" || rate <= 0) return <Navigate to={"/car/" + id} replace />;
+  if (car.listingType !== "rent" || (car.status !== "available" && !hasRentalCalendar(car)) || rate <= 0) return <Navigate to={"/car/" + id} replace />;
+  const conflict = overlapsRental(car, draft);
   const days = rentalDays(draft.startDate, draft.endDate);
 
   async function submit() {
-    if (busy) return;
+    if (busy || conflict) return;
     setBusy(true);
     setError("");
     try {
@@ -66,7 +68,8 @@ export default function CheckOutPage() {
         <p className="rounded-xl bg-amber-50 p-3 text-sm">This sends a request to the dealer. Insurance and additional fees are excluded. No payment is taken.</p>
         {state.rate !== rate && <p role="alert">The rate has changed. Review the updated subtotal before submitting.</p>}
         {error && <p role="alert" className="text-red-700">{error}</p>}
-        <Button fullWidth disabled={busy} onClick={submit}>{busy ? "Submitting..." : "Confirm booking request"}</Button>
+        {conflict && <p role="alert" className="text-red-700">These dates are no longer available. <Link className="underline" to={back}>Change dates</Link></p>}
+        <Button fullWidth disabled={busy || conflict} onClick={submit}>{busy ? "Submitting..." : "Confirm booking request"}</Button>
       </div>
     </div>
   </section>;
