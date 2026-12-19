@@ -68,9 +68,9 @@ const Footer: React.FC = () => {
           <div className='lg:ml-32'>
             <h1 className="font-semibold mb-3 font-heading">Quick Links</h1>
             <ul className="space-y-2 text-sm font-sans">
-              <li><Link to="/about">About Us</Link></li>
+              <li><Link to="/about-us">About Us</Link></li>
               <li><Link to="/services">Services</Link></li>
-              <li><Link to="/contact">Contact</Link></li>
+              <li><Link to="/contact-us">Contact</Link></li>
               <li><Link to="/terms">Terms of Service</Link></li>
               <li><Link to="/faq">FAQ</Link></li>
               <li><Link to="/careers">Blog</Link></li>
