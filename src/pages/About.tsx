@@ -1,190 +1,89 @@
-import Button from "../components/ui/Button";
-import { ArrowRight, Store, UserRound } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowRight, CalendarDays, CarFront, MapPin, Store } from "lucide-react";
 import { assets } from "../assets/asset";
-import WhyChoose from "../components/WhyChoose";
+import { buttonClasses } from "../components/ui/buttonStyles";
+import { useSessionUser } from "../services/authServices";
 
+const pathways = [
+  {
+    icon: CarFront, title: "Buy a car", action: "See cars for sale", to: "/listings?listingType=buy",
+    text: "Save your favourites, meet the dealer for an inspection and review their offer before you pay.",
+  },
+  {
+    icon: CalendarDays, title: "Rent a car", action: "Find a rental", to: "/listings?listingType=rent",
+    text: "Compare daily rates, choose your dates and check the rental subtotal before requesting a booking.",
+  },
+  {
+    icon: Store, title: "Sell as a dealer", action: "Join as a dealer", to: "/sign-up",
+    text: "List your inventory, respond to enquiries and manage inspections, bookings and sales from your dashboard.",
+  },
+];
 
-interface serveProps {
-    icon: React.ElementType,
-    title: string,
-    description: string,
-    button: string
+export default function About() {
+  const user = useSessionUser();
+  const dealer = user?.role === "dealer";
+  const label = "flex items-center gap-3 text-xs font-bold uppercase tracking-[0.18em] text-brand-text before:h-0.5 before:w-8 before:bg-brand";
+  return <main className="text-gray-900">
+    <section className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 md:py-16 lg:grid-cols-[1fr_1.1fr] lg:gap-10 lg:py-20">
+      <div>
+        <p className={label}>About DriveHub</p>
+        <h1 className="mt-5 font-heading text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-6xl lg:text-5xl xl:text-6xl">
+          Find your car.<br/>Know your <span className="relative inline-block">dealer.
+            <svg aria-hidden="true" viewBox="0 0 200 14" className="absolute -bottom-2 left-0 w-full fill-brand">
+              <path d="M1 10Q82 -7 199 6Q106 5 3 14Z"/>
+            </svg>
+          </span>
+        </h1>
+        <p className="mt-7 max-w-lg leading-relaxed text-gray-600 sm:text-lg">
+          DriveHub connects people across Nigeria with local dealers. Compare cars for sale or rent, ask questions and arrange a visit in one place.
+        </p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <Link to="/listings" className={buttonClasses()}>Explore vehicles <ArrowRight size={18}/></Link>
+          <Link to="/contact-us" className={buttonClasses({variant:"neutral"})}>Contact us</Link>
+        </div>
+      </div>
+      <div className="relative isolate mx-auto aspect-[1.48] w-full max-w-xl">
+        <div aria-hidden="true" className="absolute inset-y-[5%] left-1/2 -z-10 aspect-square -translate-x-1/2 rounded-full bg-linear-to-b from-amber-300 to-brand ring-1 ring-amber-200 ring-offset-8 ring-offset-white"/>
+        <div aria-hidden="true" className="absolute inset-x-[9%] bottom-[15%] -z-10 h-[8%] rounded-[50%] bg-black/40 blur-xl"/>
+        <img src={assets.about_img} className="size-full object-contain" alt="Black Lexus SUV" fetchPriority="high"/>
+      </div>
+    </section>
+
+    <section className="border-y border-gray-100 bg-gray-50">
+      <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 md:grid-cols-2 lg:gap-16 lg:py-16">
+        <figure className="relative overflow-hidden rounded-2xl">
+          <img src={assets.our_story} alt="The waterfront and roads of Lagos" loading="lazy" className="aspect-[3/2] w-full object-cover"/>
+          <figcaption className="absolute bottom-4 left-4 flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium shadow-sm">
+            <MapPin size={16} className="text-brand-text"/> Lagos, Nigeria
+          </figcaption>
+        </figure>
+        <div>
+          <p className={label}>Our story</p>
+          <h2 className="mt-4 max-w-lg font-heading text-3xl font-bold tracking-tight lg:text-4xl">A clearer way to buy and rent cars in Nigeria</h2>
+          <div className="mt-5 space-y-4 leading-relaxed text-gray-600">
+            <p>Finding a car often means chasing listings, calling different dealers and trying to work out which details are still accurate. We built DriveHub to bring those conversations and decisions together.</p>
+            <p>Dealers submit their listings for review. You can check vehicle details, contact the dealer and request an inspection before agreeing on a price. For rentals, your dashboard keeps dates, pickup details and payment status together.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section className="mx-auto max-w-7xl px-4 py-14 lg:py-20">
+      <h2 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">What brings you to DriveHub?</h2>
+      <div className="mt-8 grid gap-5 md:grid-cols-3">
+        {pathways.map(({icon:Icon,title,text,to,action}) => {
+          const inventory = dealer && to === "/sign-up";
+          return <Link key={to} to={inventory ? "/dealer/vehicles" : to}
+            className="group flex flex-col items-start rounded-2xl border border-gray-200 p-6 shadow-sm transition hover:border-amber-400 hover:shadow-md focus-visible:ring-2 focus-visible:ring-amber-500">
+            <span className="rounded-xl bg-amber-50 p-3 text-brand-text"><Icon size={24}/></span>
+            <h3 className="mt-5 font-heading text-xl font-bold">{title}</h3>
+            <p className="mb-6 mt-2 leading-relaxed text-gray-600">{text}</p>
+            <span className="mt-auto flex items-center gap-2 text-sm font-semibold text-brand-text">{inventory ? "My vehicles" : action}
+              <ArrowRight size={17} className="transition-transform group-hover:translate-x-1"/>
+            </span>
+          </Link>;
+        })}
+      </div>
+    </section>
+  </main>;
 }
-
-const About = () => {
-
-
-    const serve: serveProps[] = [
-        {
-            icon: UserRound,
-            title: "For customers",
-            description: "Discover a wide range of verified vehicles, compare options and connect with trusted dealers with confidence",
-            button: "Explore Cars"
-        },
-        {
-            icon: Store,
-            title: "For Dealers",
-            description: "Showcase Your Inventory to thousands of potential buyers and grow your business withe Drive Hub",
-            button: "Join as Dealer"
-        }
-    ]
-
-
-    return (
-        <section className="max-w-7xl mx-auto px-4 py-10">
-
-            {/* About Hero */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-14 lg:gap-24 py-12">
-                {/* Left Content */}
-                <div className="flex flex-col gap-6 text-center lg:text-left">
-                    {/* badge */}
-                    <div className="inline-flex items-center justify-center lg:justify-start">
-                        <span className="px-4 py-1 text-xs font-semibold tracking-wide bg-amber-100 text-amber-600 rounded-full font-sans">
-                            ABOUT DRIVE HUB
-                        </span>
-                    </div>
-                    <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight text-gray-900 font-heading">
-                        Building Trust.
-                        <br /><span className="text-amber-500">Building Connections</span>
-                    </h1>
-                    <p className="text-gray-600 text-base md:text-lg max-w-xl mx-auto lg:mx-0 font-sans">
-                        DriveHb is a Modern Automotive marketplace that connects buyers with trusted Dealers
-                        and quality vechiles across nigeria
-                    </p>
-                    <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start mt-3">
-                        <Button variant="secondary">
-                            Browse Cars <ArrowRight size={18} />
-                        </Button>
-                        <Button variant="neutral">Join as Dealer</Button>
-                    </div>
-
-
-
-                </div>
-
-                <div className="relative flex justify-center lg:justify-end">
-
-
-
-                    <img
-                        src={assets.about_img}
-                        alt="Hero Car"
-                        className="w-full max-w-md md:max-w-lg lg:max-w-xl object-contain drop-shadow-xl"
-                    />
-
-                </div>
-
-
-            </div>
-
-            {/* Our Story */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center px-6 bg-gray-50 rounded-2xl py-16">
-
-                {/* Left content */}
-                <div className="max-w-xl">
-
-                    <h1 className="text-2xl md:text-4xl text-black font-bold font-heading">
-                        Our Story
-                    </h1>
-
-                    <hr className="my-3 w-14 h-1 bg-amber-400 border-0" />
-
-                    <p className="my-4 text-base font-sans text-gray-700">
-                        DriveHub was created to simplify how people buy and rent cars.
-                    </p>
-
-                    <p className="my-4 text-base font-sans text-gray-700">
-                        We saw the challenges in the traditional process — limited choices, lack of transparency,
-                        and difficult communication.
-                    </p>
-
-                    <p className="my-4 text-base font-sans text-gray-700">
-                        So we built a platform that brings everything together in one place:
-                        verified dealers, quality listings, and a better experience to buy or rent cars.
-                    </p>
-
-                </div>
-
-                <div className="relative flex justify-center lg:justify-end">
-
-                    {/* glow */}
-                    <div className="absolute w-[320px] h-80 bg-amber-400/20 rounded-full blur-3xl -z-10"></div>
-
-                    {/* image wrapper */}
-                    <div className="relative">
-
-                        {/* dark overlay */}
-                        <div className="absolute inset-0 bg-black/40 rounded-2xl"></div>
-
-                        <img
-                            className="w-full max-w-md object-cover rounded-2xl shadow-lg"
-                            src={assets.our_story}
-                            alt="Our story"
-                        />
-
-                    </div>
-                </div>
-
-            </div>
-
-            {/* Who we serve */}
-            <div className="text-center py-12 overflow-x-hidden">
-
-                <h1 className="text-2xl md:text-4xl text-black font-bold font-heading">
-                    Who we serve
-                </h1>
-
-                <hr className="my-3 w-14 h-1 bg-amber-400 mx-auto border-0" />
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-10">
-
-                    {serve.map((item, index) => {
-                        const Icon = item.icon;
-
-                        return (
-                            <div
-                                key={index}
-                                className="relative p-8 rounded-2xl text-center bg-white/60 backdrop-blur-md border 
-          border-white/40 shadow-md hover:shadow-xl hover:-translate-y-2 transition-all duration-300 overflow-hidden"
-                            >
-
-                                {/* safe glow (clipped inside card) */}
-                                <div className="absolute -top-10 -right-10 w-24 h-24 bg-amber-300/20 rounded-full blur-2xl pointer-events-none"></div>
-
-                                {/* icon */}
-                                <div className="flex justify-center mb-5">
-                                    <div className="bg-amber-100/70 p-4 rounded-full">
-                                        <Icon className="text-amber-500" size={32} />
-                                    </div>
-                                </div>
-
-                                {/* title */}
-                                <h2 className="text-xl font-bold text-black mb-2 font-heading">
-                                    {item.title}
-                                </h2>
-
-                                {/* description */}
-                                <p className="text-gray-600 mb-6">
-                                    {item.description}
-                                </p>
-
-                                {/* button */}
-                                <Button variant="secondary" pill className="mx-auto">
-                                    {item.button}
-                                    <ArrowRight size={18} />
-                                </Button>
-
-                            </div>
-                        );
-                    })}
-
-                </div>
-            </div>
-
-            <WhyChoose/>
-
-        </section>
-    )
-}
-
-export default About
