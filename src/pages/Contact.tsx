@@ -1,310 +1,120 @@
+import { useState, type FormEvent } from "react";
+import { ArrowUpRight, ChevronDown, Copy, Handshake, Headset, Store } from "lucide-react";
+import { assets } from "../assets/asset";
 import Button from "../components/ui/Button";
-import { useState } from "react";
-import { assets } from "../assets/asset"
-import { Headset, BadgeCheck, Handshake, Clock, Send, ChevronDown } from "lucide-react";
 
-interface helpProps {
-  icon: React.ElementType,
-  title: string,
-  description: string,
-  email: string
-  phone: string
-}
+const teams = [
+  { name: "Customer support", icon: Headset, email: "support@drivehub.com", phone: "+234 906 654 5625" },
+  { name: "Dealer support", icon: Store, email: "dealers@drivehub.com", phone: "+234 901 124 6467" },
+  { name: "Partnerships & others", icon: Handshake, email: "partnerships@drivehub.com", phone: "+234 905 437 8654" },
+];
 
-interface faqProps {
-  id: number,
-  question: string,
-  answer: string
-}
+const questions = [
+  ["How do I list a car?", "Create a dealer account, then open My Vehicles in your dashboard. Add your vehicle details, photos and pricing, and submit your listing for review."],
+  ["How do I check my dealer verification?", "Sign in to your dealer account and check your profile. If you need help with verification, contact dealer support using your registered email."],
+  ["How do I arrange an inspection?", "Open a car for sale and select Request inspection. You can follow the request in your dashboard under Vehicle Requests."],
+  ["Can I finance a purchase?", "Ask the dealer about payment options for the specific vehicle before agreeing to a price."],
+];
 
+const field = "mt-2 block w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base font-normal outline-none focus:border-brand focus:ring-2 focus:ring-amber-200";
 
-const Contact = () => {
+export default function Contact() {
+  const [feedback, setFeedback] = useState("");
+  const [length, setLength] = useState(0);
 
-  const [open, setOpen] = useState<number | null>(null);
-
-  const help: helpProps[] = [
-    {
-      icon: Headset,
-      title: "Customer Support",
-      description: "Questions about listings, buying or renting a car, or using DriveHub",
-      email: "support@drivehub.com",
-      phone: "+2349066545625",
-    },
-    {
-      icon: BadgeCheck,
-      title: "Dealer Support",
-      description: "Need help with your dealer account, listings, or verifications",
-      email: "dealers@drivehub.com",
-      phone: "+2349011246467",
-    },
-    {
-      icon: Handshake,
-      title: "Partnership & Others",
-      description: "For partnerships, feedback, and general inquiries",
-      email: "partnerships@drivehub.com",
-      phone: "+2349054378654",
-    },
-  ];
-
-
-  const faqs: faqProps[] = [
-    {
-      id: 1,
-      question: "How do I list my car on DriveHub?",
-      answer:
-        "Create a dealer account, verify your details, and upload your vehicle information."
-    },
-    {
-      id: 2,
-      question: "Does DriveHub verify dealers?",
-      answer:
-        "Yes. All dealer accounts go through identity and business verification."
-    },
-    {
-      id: 3,
-      question: "Can I finance a vehicle on DriveHub?",
-      answer:
-        "Yes. Financing options are available on selected listings."
-    },
-    {
-      id: 4,
-      question: "How long does support take?",
-      answer:
-        "Our support team usually responds within 24 hours."
+  async function prepareEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const read = (key: string) => String(data.get(key) ?? "").trim();
+    const recipient = read("team");
+    const subject = read("subject");
+    const body = read("message") + "\r\n\r\n" + read("name") + "\r\n" + read("email");
+    if (!read("name") || !subject || !read("message")) {
+      setFeedback("Please fill in your name, subject and message.");
+      return;
     }
-  ];
+    if ((event.nativeEvent as SubmitEvent).submitter?.id === "copy-draft") {
+      try {
+        await navigator.clipboard.writeText("To: " + recipient + "\nSubject: " + subject + "\n\n" + body);
+        setFeedback("Draft copied. Paste it into your email app to send.");
+      } catch {
+        setFeedback("Copying is unavailable. Copy your message manually and email " + recipient + ".");
+      }
+      return;
+    }
+    setFeedback("If your email app didn’t open, copy the draft and email " + recipient + ".");
+    window.location.href = "mailto:" + recipient + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+  }
+
   return (
-    <section className="max-w-7xl mx-auto px-4 py-2">
-      {/* Conact Hero */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 items-center gap-14 lg:gap-24 py-4">
-        {/* Left Content */}
-        <div className="flex flex-col gap-6 text-center lg:text-left">
-          {/* badge */}
-          <div className="inline-flex items-center justify-center lg:justify-start">
-            <span className="px-4 py-1 text-xs font-semibold tracking-wide bg-amber-100 text-amber-600 rounded-full font-sans">
-              CONTACT
-            </span>
-          </div>
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight text-gray-900 font-heading">
-            GET IN TOUCH.
-            <br /><span className="text-amber-500">WITH US</span>
-          </h1>
-          <p className="text-gray-600 text-base md:text-lg max-w-xl mx-auto lg:mx-0 font-sans">
-            we'd love to hear from you. Choose a way to reach us or send a message
-          </p>
-
-        </div>
-
-        <div className="relative flex justify-center lg:justify-end">
-
-
-
-          <img
-            src={assets.about_img}
-            alt="Hero Car"
-            className="w-full max-w-md md:max-w-lg lg:max-w-xl object-contain drop-shadow-xl"
-          />
-
-        </div>
-
-
-      </div>
-
-      {/* Help */}
-      
-      <div className="space-y-2">
-        <h2 className="text-2xl sm:text-3xl text-gray-900 font-bold font-heading">How can we help?</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-8">
-          {help.map((item, index) => (
-            <div key={index} className="bg-white/45 p-6 rounded-lg border border-gray-200 shadow-sm hover:shadow-md transition">
-              <div className="flex justify-center mb-5">
-                <div className="bg-amber-100/70 p-5 rounded-full">
-                  <item.icon className="text-amber-500" size={32} />
-                </div>
+    <>
+      <section className="bg-linear-to-b from-white to-gray-50">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-9 sm:py-12 lg:grid-cols-2 lg:gap-14 xl:gap-20">
+          <div>
+            <p className="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.18em] text-brand-text before:h-0.5 before:w-8 before:bg-brand">Contact DriveHub</p>
+            <h1 className="mt-4 font-heading text-3xl min-[390px]:text-4xl font-extrabold tracking-tight sm:text-6xl lg:text-5xl xl:text-6xl">How can we help<span className="text-brand">?</span></h1>
+            <p className="mt-3 max-w-lg leading-7 text-gray-600">Call or email our team for help with a booking, a vehicle listing or a partnership.</p>
+            <div className="relative isolate mt-5 flex h-40 items-end justify-center overflow-hidden sm:h-52">
+              <div aria-hidden="true" className="absolute inset-x-0 bottom-4 -z-10 h-4/5 overflow-hidden rounded-2xl bg-linear-to-r from-amber-300 via-white to-brand">
+                <div className="absolute -top-20 right-6 h-96 w-8 skew-x-[-28deg] bg-white/30" />
+                <div className="absolute -top-20 right-20 h-96 w-3 skew-x-[-28deg] bg-white/30" />
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-2 font-heading">{item.title}</h3>
-              <p className="text-gray-600 mb-4">{item.description}</p>
-              <div className="space-y-2">
-                <p className="text-sm text-gray-500">
-                  <span className="font-semibold text-amber-400 px-2 py-1 rounded">{item.email}</span>
-                </p>
-                <p className="text-sm text-gray-500">
-                  <span className="font-semibold"> {item.phone}</span>
-                </p>
-              </div>
+              <img src={assets.car_1} alt="Silver Toyota Corolla" width={607} height={350} fetchPriority="high" className="h-full w-auto max-w-full object-contain [mask-image:linear-gradient(to_right,transparent,black_15%,black_85%,transparent)] mix-blend-multiply" />
             </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Message */}
-      <div className="mt-16 bg-gray-50 rounded-2xl p-6 sm:p-10">
-
-        {/* Heading */}
-        <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 font-heading">
-          Send us a message
-        </h2>
-
-        <hr className="my-4 w-16 h-1 bg-amber-400 border-0 rounded-full" />
-
-        {/* Main Content */}
-        <div className="grid lg:grid-cols-3 gap-8 mt-8">
-
-          {/* Left Column */}
-          <div className="lg:col-span-2">
-            <form className="space-y-5">
-
-              {/* Row 1 */}
-              <div className="grid sm:grid-cols-2 gap-4">
-
-                <div className="w-full">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Full Name
-                  </label>
-
-                  <input
-                    type="text"
-                    placeholder="Enter your full name"
-                    className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-amber-400"
-                  />
-                </div>
-
-                <div className="w-full">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Email
-                  </label>
-
-                  <input
-                    type="email"
-                    placeholder="Enter your email"
-                    className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-amber-400"
-                  />
-                </div>
-              </div>
-
-
-              {/* Row 2 */}
-              <div className="grid sm:grid-cols-2 gap-4">
-
-                <div className="w-full">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    I am a...
-                  </label>
-
-                  <select className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-amber-400">
-                    <option>Select an option</option>
-                    <option>Customer</option>
-                    <option>Dealer</option>
-                    <option>Other</option>
-                  </select>
-                </div>
-
-                <div className="w-full">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Subject
-                  </label>
-
-                  <input
-                    type="text"
-                    placeholder="What is this about?"
-                    className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-amber-400"
-                  />
-                </div>
-              </div>
-
-
-              {/* Message */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Message
-                </label>
-
-                <textarea
-                  rows={5}
-                  placeholder="Enter your message here..."
-                  className="w-full border border-gray-300 rounded-lg p-3 outline-none focus:ring-2 focus:ring-amber-400 resize-none"
-                />
-              </div>
-
-
-              {/* Button */}
-              <Button type="submit" fullWidth>
-                Send Message <Send className="-rotate-360" size={18} />
-              </Button>
-
-            </form>
-          </div>
-
-
-          {/* Right Column */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 flex flex-col justify-center text-center">
-
-            <div className="mx-auto bg-amber-100 p-4 rounded-full w-fit">
-              <Clock className="text-amber-600" size={28} />
-            </div>
-
-            <h3 className="mt-5 text-xl font-bold text-gray-900 font-heading">
-              We Usually Respond
-              <br />
-              Within 24 Hours
-            </h3>
-
-            <hr className="my-4 w-14 h-1 bg-amber-400 border-0 mx-auto rounded-full" />
-
-            <p className="text-gray-600 leading-relaxed">
-              Thank you for reaching out to DriveHub.
-              Our support team will get back to you as soon as possible.
-            </p>
-
-          </div>
-
-        </div>
-      </div>
-
-      {/* FAQ */}
-      <div className="mt-16">
-
-        <h2 className="text-2xl sm:text-3xl font-bold font-heading">
-          Frequently Asked Questions
-        </h2>
-        <hr className="my-4 w-16 h-1 bg-amber-400 border-0 rounded-full" />
-
-        <div className="space-y-4 mt-8">
-          <div className="grid md:grid-cols-2 gap-4 items-start">
-            {faqs.map((item) => (
-              <div key={item.id} className="border border-gray-300 rounded-lg p-4">
-
-                <button
-                  className="flex items-center justify-between w-full text-left"
-                  onClick={() => setOpen(open === item.id ? null : item.id)}
-                >
-                  <h3 className="font-semibold text-gray-900">
-                    {item.question}
-                  </h3>
-
-                  <ChevronDown
-                    className={`transition-transform ${open === item.id ? "rotate-180" : ""
-                      }`}
-                    size={20}
-                  />
-                </button>
-
-                {open === item.id && (
-                  <div className="mt-4 text-gray-600">
-                    <hr className="my-2 text-gray-200" />
-                    <p>{item.answer}</p>
+            <div className="mt-3 divide-y divide-gray-200">
+              {teams.map(({ name, icon: Icon, email, phone }) => (
+                <div key={email} className="flex items-center gap-4 py-4">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-xl border border-amber-100 bg-amber-50 text-brand-text"><Icon aria-hidden size={23} /></span>
+                  <div className="min-w-0">
+                    <h2 className="font-heading text-lg font-bold">{name}</h2>
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm leading-6 text-gray-600">
+                      <a className="break-all hover:underline" href={"mailto:" + email}>{email}</a>
+                      <a className="hover:underline" href={"tel:" + phone.replaceAll(" ", "")}>{phone}</a>
+                    </div>
                   </div>
-                )}
-
-              </div>
-            ))}
+                </div>
+              ))}
+            </div>
           </div>
+          <form onSubmit={prepareEmail} onChange={() => setFeedback("")} className="min-w-0 space-y-5 rounded-2xl border border-gray-200 bg-white p-5 text-sm font-medium shadow-lg shadow-gray-200/50 sm:p-8">
+            <div>
+              <h2 className="font-heading text-2xl font-bold">Write to us</h2>
+              <p className="mt-1 font-normal text-gray-600">We usually reply within 24 hours.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="min-w-0">Your name<input name="name" autoComplete="name" required maxLength={80} className={field} /></label>
+              <label className="min-w-0">Email address<input type="email" name="email" autoComplete="email" required maxLength={254} className={field} /></label>
+            </div>
+            <label className="block">Send to
+              <select name="team" className={field}>
+                {teams.map(team => <option key={team.email} value={team.email}>{team.name}</option>)}
+              </select>
+            </label>
+            <label className="block">Subject<input name="subject" required maxLength={120} className={field} /></label>
+            <label className="block">Message
+              <span className="float-right font-normal text-gray-500">{length}/1000</span>
+              <textarea name="message" rows={4} required maxLength={1000} onChange={e => setLength(e.target.value.length)} className={field} />
+            </label>
+            <p className="font-normal text-gray-600">Review and send the draft in your email app.</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Button type="submit">Open email app <ArrowUpRight size={18} aria-hidden /></Button>
+              <Button type="submit" id="copy-draft" variant="neutral"><Copy size={16} aria-hidden /> Copy draft</Button>
+            </div>
+            <p role="status" className="wrap-anywhere text-gray-700 empty:hidden">{feedback}</p>
+          </form>
         </div>
-
-      </div>
-
-    </section>
-  )
+      </section>
+      <section className="mx-auto max-w-3xl px-4 py-14 sm:py-20">
+        <h2 className="mb-6 font-heading text-3xl font-bold tracking-tight">Frequently asked questions</h2>
+        {questions.map(([question, answer]) => (
+          <details key={question} className="group border-b border-gray-200">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold">
+              {question}<ChevronDown aria-hidden className="shrink-0 text-brand-text transition-transform group-open:rotate-180" size={20} />
+            </summary>
+            <p className="pb-5 leading-7 text-gray-600">{answer}</p>
+          </details>
+        ))}
+      </section>
+    </>
+  );
 }
-
-export default Contact
