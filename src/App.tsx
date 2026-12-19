@@ -1,4 +1,5 @@
 import { Route, Routes } from "react-router-dom";
+import ForgotPassword from "./pages/auth/ForgotPassword";
 import { Home } from "./pages/Home";
 import Listings from "./pages/Listings";
 import CarDetails from "./pages/CarDetails";
@@ -69,6 +70,8 @@ const App = () => {
         {/* AUTH LAYOUT */}
         <Route element={<AuthLayouts />}>
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword key="forgot"/>} />
+          <Route path="/reset-password" element={<ForgotPassword key="reset"/>} />
           <Route path="/sign-up" element={<SignUp />} />
         </Route>
 
