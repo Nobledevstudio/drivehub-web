@@ -59,7 +59,7 @@ export const dealerMenu = [
     icon: CalendarCheck,
   },
   {
-    name: "Purchases",
+    name: "Sales",
     path: "/dealer/purchases",
     icon: ShoppingBag,
   },
