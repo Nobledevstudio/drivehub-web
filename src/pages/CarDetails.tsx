@@ -9,11 +9,13 @@ import type { CarItem } from "../data/carData";
 import Car from "../components/Car";
 import CarImageGallery from "../components/CarImageGallery";
 import CarLoadFallback from "../components/CarLoadFallback";
+import CarGridSkeleton from "../components/CarGridSkeleton";
 import { useCar, useCarSearch } from "../hooks/useCar";
 import { capitalize, formatNaira } from "../utils/carFilters";
 
 const RELATED_LIMIT = 3;
 
+import { hasRentalCalendar } from "../utils/rental";
 const statusLabels: Record<CarItem["status"], string> = {
     available: "Available",
     reserved: "Reserved",
@@ -38,6 +40,10 @@ const CarDetails = () => {
             .filter((item) => !seen.has(item._id) && !!seen.add(item._id))
             .slice(0, RELATED_LIMIT);
     }, [sameBrand.cars, sameType.cars]);
+    // A search counts as loading until its first response, so the empty state never flashes first.
+    const pending = (search: typeof sameBrand, enabled: boolean) =>
+        enabled && (search.loading || (!search.pagination && !search.error));
+    const relatedLoading = pending(sameBrand, !!car) || pending(sameType, !!car?.type);
 
     useEffect(() => {
         window.scrollTo(0, 0);
@@ -90,7 +96,7 @@ const CarDetails = () => {
                             {isRent && !!price && <span className="text-sm font-normal text-gray-600"> / day</span>}
                         </p>
                         <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ${isAvailable ? "bg-green-50 text-green-800" : "bg-gray-100 text-gray-700"}`}>
-                            <span className="size-2 rounded-full bg-current" />{statusLabels[car.status]}
+                            <span className="size-2 rounded-full bg-current" />{car.awaitingReturn ? "Awaiting return · Bookings paused" : statusLabels[car.status]}
                         </span>
                     </div>
 
@@ -141,9 +147,9 @@ const CarDetails = () => {
                                 {user.role === "admin" ? "Manage Vehicles" : "Dealer Dashboard"}
                             </Link>
                         ) : <>
-                            {isAvailable && (!isRent || (price ?? 0) > 0) ? (
+                            {(isAvailable || hasRentalCalendar(car)) && (!isRent || (price ?? 0) > 0) ? (
                                 <Link className={buttonClasses({ size: "sm", className: "flex-1 text-center" })} to={`/car/${car._id}/${isRent ? "book" : "inspection"}`}>
-                                    {isRent ? "Book Now" : "Request Inspection"}
+                                    {hasRentalCalendar(car) ? "Check dates" : isRent ? "Book Now" : "Request Inspection"}
                                 </Link>
                             ) : (
                                 <Button size="sm" className="flex-1" disabled>
@@ -187,8 +193,10 @@ const CarDetails = () => {
 
                 </div>
 
-                {/* EMPTY STATE */}
-                {relatedCars.length === 0 ? (
+                {/* LOADING, then EMPTY STATE */}
+                {relatedLoading && relatedCars.length === 0 ? (
+                    <CarGridSkeleton count={RELATED_LIMIT} label="Loading related cars" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6" />
+                ) : relatedCars.length === 0 ? (
 
                     <div className="border border-dashed border-gray-200 rounded-2xl p-10 text-center">
 
