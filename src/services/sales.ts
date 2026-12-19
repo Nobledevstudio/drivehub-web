@@ -11,8 +11,8 @@ export const stages = {
 };
 export interface Sale {
   _id:string;
-  user?: {name:string; email:string} | null;
-  dealer?: {name:string; email:string} | null;
+  user?: {name:string; email:string; profileImage?:string} | null;
+  dealer?: {name:string; email:string; profileImage?:string} | null;
   car?: CarItem | null;
   vehicle?: {brand:string; model:string; year:number; color:string; images:string[]};
   inspection?:string;
