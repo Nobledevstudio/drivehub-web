@@ -21,6 +21,7 @@ export interface User {
   profileImage?: string;
   /** Dealers: details from sign-up, shown for approval review. */
   businessName?: string;
+  registrationNumber?: string;
   location?: string;
   status: "active" | "pending" | "inactive" | "banned";
   updatedAt?: string;
