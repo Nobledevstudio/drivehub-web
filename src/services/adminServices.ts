@@ -34,7 +34,7 @@ export const getUsers = async (): Promise<User[]> => {
   return response.data.users;
 };
 
-export type UserInput = Pick<User, "name" | "email" | "phone" | "role" | "status"> & { password?: string };
+export type UserInput = Pick<User, "name" | "email" | "phone" | "role" | "status" | "businessName" | "registrationNumber" | "location"> & { password?: string };
 
 export async function saveUser(input: UserInput, id?: string): Promise<User> {
   const response = id
