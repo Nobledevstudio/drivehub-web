@@ -1,7 +1,1 @@
-const CustomerPurchases = () => {
-  return (
-    <div>CustomerPurchases</div>
-  )
-}
-
-export default CustomerPurchases
+export { default } from "../Sales";
