@@ -22,7 +22,7 @@ type RegisterFormData = {
   role: string
 }
 
-type DealerDetails = { businessName: string; phone: string; location: string };
+type DealerDetails = { businessName: string; phone: string; location: string; registrationNumber:string };
 
 
 const inputClass = "w-full pl-10 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400";
@@ -39,7 +39,7 @@ const SignUpForm = () => {
   const [step, setStep] = useState<1 | 2>(1);
   const twoStep = role === "dealer";
   // Kept if someone switches role back and forth; only sent for dealer sign-ups.
-  const [dealer, setDealer] = useState<DealerDetails>({ businessName: "", phone: "", location: "" });
+  const [dealer, setDealer] = useState<DealerDetails>({ businessName: "", phone: "", location: "", registrationNumber:"" });
   const setDealerField = (field: keyof DealerDetails) => (e: ChangeEvent<HTMLInputElement>) =>
     setDealer((current) => ({ ...current, [field]: e.target.value }));
 
@@ -62,6 +62,7 @@ const SignUpForm = () => {
         role: formData.role,
         ...(formData.role === "dealer" && {
           businessName: dealer.businessName.trim(),
+          registrationNumber: dealer.registrationNumber.trim(),
           phone: dealer.phone.trim(),
           location: dealer.location.trim(),
         }),
@@ -238,6 +239,11 @@ const SignUpForm = () => {
               </div>
             </div>
 
+            <label className="block text-sm font-medium">Business registration number
+              <input required minLength={3} maxLength={40} autoComplete="off" placeholder="e.g. RC1234567"
+                value={dealer.registrationNumber} onChange={setDealerField("registrationNumber")}
+                className="mt-1 w-full rounded-md border border-gray-200 bg-white px-3 py-2 font-normal focus:ring-2 focus:ring-amber-400"/>
+            </label>
             <div className="flex flex-col">
               <label htmlFor="signup-phone" className="text-sm font-medium">Business phone</label>
               <div className="relative mt-1">
