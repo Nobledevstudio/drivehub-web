@@ -53,6 +53,7 @@ export default function UserDialog({ state: { mode, user }, onClose, onSaved }: 
       } else {
         const saved = await saveUser({
           name: read("name"), email: read("email"), phone: read("phone"), role, status,
+          ...(role==="dealer" && status==="pending" && {businessName:read("businessName"),registrationNumber:read("registrationNumber"),location:read("location")}),
           ...(mode === "create" ? { password: read("password") } : {}),
         }, user?._id);
         onSaved(saved, false);
@@ -79,7 +80,7 @@ export default function UserDialog({ state: { mode, user }, onClose, onSaved }: 
           <dl className="divide-y divide-gray-100">
             {Object.entries({
               Name: user.name, Email: user.email, Phone: user.phone || "Not provided",
-              ...(user.role === "dealer" ? {Business:user.businessName || "Not provided", Location:user.location || "Not provided"} : {}),
+              ...(user.role === "dealer" ? {Business:user.businessName || "Not provided", Registration:user.registrationNumber || "Not provided", Location:user.location || "Not provided"} : {}),
               Role: user.role, Status: user.status, Joined: new Date(user.joinedDate).toLocaleString(),
               ...(user.dealerReview?.at ? {"Last review":(user.dealerReview.decision==="approve"?"Approved":"Declined")+" · "+new Date(user.dealerReview.at).toLocaleDateString(), ...user.dealerReview.reason && {Reason:user.dealerReview.reason}} : {}),
               "User ID": user._id,
@@ -96,7 +97,7 @@ export default function UserDialog({ state: { mode, user }, onClose, onSaved }: 
           <fieldset disabled={busy} className="grid gap-4 font-medium">
             <label>Full name<input name="name" defaultValue={user?.name} required maxLength={120} className={field} /></label>
             <label>Email address<input type="email" name="email" defaultValue={user?.email} required className={field} /></label>
-            <label>Phone (optional)<input type="tel" name="phone" defaultValue={user?.phone} maxLength={30} className={field} /></label>
+            <label>Phone {role==="dealer" && status==="pending"?"":"(optional)"}<input type="tel" name="phone" required={role==="dealer" && status==="pending"} defaultValue={user?.phone} maxLength={30} className={field} /></label>
             {mode === "create" && <label>Password<input type="password" name="password" autoComplete="new-password" required minLength={6} placeholder="At least 6 characters" className={field} /></label>}
             <div className="grid grid-cols-2 gap-3">
               <label>Role<select disabled={mode === "edit"} className={field} value={role} onChange={e => {
@@ -111,13 +112,18 @@ export default function UserDialog({ state: { mode, user }, onClose, onSaved }: 
                 <option value="inactive">Inactive</option><option value="banned">Banned</option>
               </select></label>
             </div>
-            {role === "dealer" && <p className="font-normal text-gray-600">Pending dealers require a separate review. Open Review dealer in the user actions menu.</p>}
+            {role === "dealer" && status==="pending" && <>
+              <label>Business name<input className={field} name="businessName" required defaultValue={user?.businessName} maxLength={100}/></label>
+              <label>Business registration number<input className={field} name="registrationNumber" required defaultValue={user?.registrationNumber} maxLength={40}/></label>
+              <label>Business location<input className={field} name="location" required defaultValue={user?.location} maxLength={100}/></label>
+              <p className="font-normal text-gray-600">Pending dealers require a separate review. Open Review dealer in the user actions menu.</p>
+            </>}
           </fieldset>
         )}
         {review && <fieldset disabled={busy} className="space-y-3 rounded-xl bg-amber-50 p-4">
           <p>Check the business details and contact information before granting dealer access.</p>
           {!decision ? <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={()=>setDecision("approve")}>Approve</Button>
+            <Button size="sm" disabled={!user.registrationNumber || !user.businessName || !user.location || !user.phone} onClick={()=>setDecision("approve")}>Approve</Button>
             <Button size="sm" variant="neutral" onClick={()=>setDecision("decline")}>Decline</Button>
           </div> : <>
             {decision==="decline" ? <label>Reason for declining<textarea name="reason" className={field} maxLength={300} required/></label> :
