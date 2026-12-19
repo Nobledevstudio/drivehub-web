@@ -4,9 +4,10 @@ import { ArrowLeft, ArrowRight, Calendar, Car, ClipboardCheck, Fuel, Lock, MapPi
 import Button from "../components/ui/Button";
 import BookingDate from "../components/BookingDate";
 import CarLoadFallback from "../components/CarLoadFallback";
+import { BookingSkeleton } from "../components/CarFlowSkeletons";
 import { useCar } from "../hooks/useCar";
 import { capitalize, formatNaira } from "../utils/carFilters";
-import { rentalDays, type RentalDraft } from "../utils/rental";
+import { hasRentalCalendar, overlapsRental, rentalDays, type RentalDraft } from "../utils/rental";
 
 /** "2027-01-12" → "12 Jan 2027", read as a calendar day so it never shifts by timezone. */
 const day = (value: string) => new Date(value + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -38,17 +39,18 @@ const CarBooking = () => {
     const { car, state, reload } = useCar(id);
 
     if (state !== "ready" || !car) {
-        return <CarLoadFallback state={state === "ready" ? "not-found" : state} onRetry={reload} />;
+        return <CarLoadFallback state={state === "ready" ? "not-found" : state} onRetry={reload} skeleton={<BookingSkeleton />} />;
     }
 
     const rate = car.pricing?.rent ?? 0;
-    if (car.status !== "available" || car.listingType !== "rent" || rate <= 0) {
+    if ((car.status !== "available" && !hasRentalCalendar(car)) || car.listingType !== "rent" || rate <= 0) {
         return <Navigate to={`/car/${id}`} replace />;
     }
 
     const title = `${car.brand} ${car.model ?? ""}`.trim();
     const days = rentalDays(draft.startDate, draft.endDate);
-    const subtotal = days ? formatNaira(rate * days) : null;
+    const conflict = days > 0 && overlapsRental(car, draft);
+    const subtotal = days && !conflict ? formatNaira(rate * days) : null;
     const dealerName = typeof car.dealer === "object" && car.dealer ? car.dealer.name : undefined;
     const image = car.images?.find(item => item?.url)?.url;
     const specs = [
@@ -108,7 +110,13 @@ const CarBooking = () => {
                         </div>
 
                         <Section step={1} title="When do you need it?" hint="Rentals run from the start date up to the end date. The end date isn't charged.">
+                            {car.rentalPeriods?.length && <div className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+                                <strong>Unavailable dates</strong>
+                                <ul>{car.rentalPeriods.map(({start, end}, i) =>
+                                    <li key={i}>{day(start)} until {day(end)} (return day excluded)</li>)}</ul>
+                            </div>}
                             <BookingDate start={draft.startDate} end={draft.endDate} onChange={(startDate, endDate) => setDraft({ ...draft, startDate, endDate })} />
+                            {conflict && <p role="alert" className="mt-2 text-sm text-red-700">These dates overlap another booking. Choose different dates.</p>}
                         </Section>
 
                         <Section step={2} title="Pickup">
@@ -175,7 +183,7 @@ const CarBooking = () => {
                             </div>
                             {!days && <p className="text-gray-500">Choose your dates to see the subtotal.</p>}
                         </div>
-                        <Button fullWidth disabled={!days} onClick={review}>Review booking <ArrowRight className="size-4" /></Button>
+                        <Button fullWidth disabled={!days || conflict} onClick={review}>Review booking <ArrowRight className="size-4" /></Button>
                         <ul className="space-y-2 border-t border-gray-200 pt-4 text-sm text-gray-600">
                             <li className="flex gap-2"><Lock size={16} className="mt-0.5 shrink-0 text-gray-400" />You won't be charged now</li>
                             <li className="flex gap-2"><ClipboardCheck size={16} className="mt-0.5 shrink-0 text-gray-400" />The dealer reviews and confirms your request</li>
@@ -191,7 +199,7 @@ const CarBooking = () => {
                     <p className="truncate text-base font-bold tabular-nums">{subtotal ?? `${formatNaira(rate)} / day`}</p>
                     <p className="text-xs text-gray-500">{days ? plural(days) : "Choose your dates"}</p>
                 </div>
-                <Button size="sm" disabled={!days} onClick={review}>Review <ArrowRight className="size-4" /></Button>
+                <Button size="sm" disabled={!days || conflict} onClick={review}>Review <ArrowRight className="size-4" /></Button>
             </div>
         </section>
     );
