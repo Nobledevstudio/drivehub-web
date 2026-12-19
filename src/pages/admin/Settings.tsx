@@ -1,8 +1,6 @@
+import AccountSettings from "../account/AccountSettings";
 
-const Settings = () => {
-  return (
-    <div>Settings</div>
-  )
+/** Shared account page; see pages/account/AccountSettings.tsx. */
+export default function Settings() {
+  return <AccountSettings />;
 }
-
-export default Settings
