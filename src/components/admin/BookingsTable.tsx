@@ -1,521 +1,210 @@
-import { useState } from "react";
-import {
-    MoreVertical,
-    Eye,
-    CheckCircle,
-    XCircle,
-} from "lucide-react";
+import RentalHandover from "../RentalHandover";
+import { rentalStage } from "../../utils/rental";
+import { useEffect, useId, useRef, useState } from "react";
+import { Car, CheckCircle, Eye, MoreVertical, X, XCircle } from "lucide-react";
+import axios from "axios";
+import toast from "react-hot-toast";
+import { decideRental } from "../../services/adminServices";
+import { formatNaira } from "../../utils/carFilters";
+import Button from "../ui/Button";
+import { days, rentalDate, vehicle, type Booking } from "./rentalList";
 
-export interface Booking {
-    _id: string;
-    user: {
-        _id: string;
-        name: string;
-        email: string;
-    } | null;
-    car: {
-        _id: string;
-        brand: string;
-        model: string;
-        year: number;
-        images?: {
-            url: string;
-        }[];
-    } | null;
-    dealer: string;
-    startDate: string;
-    endDate: string;
-    status: string;
-    paymentStatus: string;
-    createdAt: string;
-    updatedAt: string;
+interface Props {
+  bookings: Booking[];
+  onChange: (booking: Booking) => void;
+  refresh: () => void;
 }
 
-interface BookingsTableProps {
-    bookings: Booking[];
+const tones: Record<string,string> = {
+  overdue:"bg-red-100 text-red-800", "awaiting return":"bg-red-100 text-red-800",
+  pending:"bg-amber-100 text-amber-900", approved:"bg-blue-100 text-blue-800",
+  completed:"bg-green-100 text-green-800", cancelled:"bg-red-100 text-red-800",
+};
+
+function Badge({value}: {value: string}) {
+  return <span className={"inline-block rounded-full px-3 py-1 text-xs font-medium capitalize " + (tones[value] ?? "bg-gray-100")}>{value || "Unknown"}</span>;
 }
 
-const statusColors: Record<string, string> = {
-    pending: "bg-yellow-100 text-yellow-700",
-    confirmed: "bg-blue-100 text-blue-700",
-    active: "bg-green-100 text-green-700",
-    completed: "bg-green-100 text-green-700",
-    cancelled: "bg-red-100 text-red-700",
-    rejected: "bg-red-100 text-red-700",
-};
+function Period({b}: {b: Booking}) {
+  const length = days(b);
+  return <div>
+    <p className="font-medium"><span className="whitespace-nowrap">{rentalDate(b.startDate)}</span> → <span className="whitespace-nowrap">{rentalDate(b.endDate)}</span></p>
+    <p className="mt-1 text-xs text-gray-500">{length > 0 ? length + (length === 1 ? " day" : " days") : "Check dates"}</p>
+  </div>;
+}
 
-const paymentColors: Record<string, string> = {
-    pending: "bg-yellow-100 text-yellow-700",
-    completed: "bg-green-100 text-green-700",
-    failed: "bg-red-100 text-red-700",
-};
+type Decision = "approve" | "reject";
+type Selection = { b: Booking; initial?: Decision };
 
-const formatDate = (date: string) => {
-    return new Date(date).toLocaleDateString("en-NG", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
-};
+function approvalIssue(b: Booking) {
+  const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Lagos"}).format(new Date());
+  return !b.user || !b.car || !b.dealer ? "Customer, vehicle or dealer unavailable." :
+    !(days(b) > 0) || b.startDate.slice(0,10) < today ? "Invalid or past rental dates." :
+    b.car.approvalStatus !== "approved" || b.car.status !== "available" || b.car.listingType === "buy"
+      ? "The vehicle is unavailable for rental." : "";
+}
 
-const BookingsTable = ({ bookings }: BookingsTableProps) => {
-    const [openMenu, setOpenMenu] = useState<string | null>(null);
+function canDecide(b: Booking) {
+  return b.status === "pending" && b.paymentStatus === "pending";
+}
 
-    const toggleMenu = (id: string) => {
-        setOpenMenu(openMenu === id ? null : id);
+function RentalActions({b, open}: {b: Booking; open: (selection: Selection) => void}) {
+  const id = useId();
+  const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLSpanElement>(null);
+  const reason = canDecide(b) ? approvalIssue(b) : "";
+  function choose(initial?: Decision) {
+    panel.current?.hidePopover();
+    trigger.current?.querySelector("button")?.focus({preventScroll:true});
+    open({b, initial});
+  }
+  const item = "flex w-full items-center gap-3 px-4 py-3 text-left text-sm focus-visible:outline-amber-500";
+  return <>
+    <span ref={trigger} className="inline-flex">
+      <Button variant="neutral" size="compact" className="min-h-10" aria-label={"Actions for booking " + b._id} popoverTarget={id}>
+        <MoreVertical size={18}/>
+      </Button>
+    </span>
+    <div id={id} ref={panel} popover="auto" data-rental-actions=""
+      className="fixed inset-auto m-0 max-h-[90dvh] w-56 overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 text-left shadow-lg"
+      onToggle={event => {
+        const menu = event.currentTarget;
+        const anchor = trigger.current?.getBoundingClientRect();
+        if (!anchor || !menu.matches(":popover-open")) return;
+        menu.style.left = Math.max(8, anchor.right - menu.offsetWidth) + "px";
+        menu.style.top = Math.max(8, anchor.bottom + menu.offsetHeight + 8 <= innerHeight
+          ? anchor.bottom : anchor.top - menu.offsetHeight) + "px";
+        menu.querySelector("button")?.focus({preventScroll:true});
+      }}>
+      <button type="button" className={item+" hover:bg-gray-50"} onClick={() => choose()}>
+        <Eye size={16}/>View booking
+      </button>
+      {canDecide(b) && <>
+        <button type="button" className={item+" text-green-700 hover:bg-green-50 disabled:cursor-not-allowed disabled:text-gray-500"}
+          disabled={!!reason} aria-describedby={reason ? id+"-reason" : undefined} onClick={() => choose("approve")}>
+          <CheckCircle size={16}/>Approve booking
+        </button>
+        {reason && <p id={id+"-reason"} className="px-4 pb-2 text-xs text-gray-600">{reason}</p>}
+        <button type="button" className={item+" text-red-700 hover:bg-red-50"} onClick={() => choose("reject")}>
+          <XCircle size={16}/>Reject booking
+        </button>
+      </>}
+    </div>
+  </>;
+}
+
+function RentalDialog({b,initial,close,onChange,refresh}: Pick<Props,"onChange"|"refresh"> & Selection & {close:()=>void}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [decision,setDecision] = useState<Decision | undefined>(initial);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState("");
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  const approving = decision === "approve";
+  const reason = approvalIssue(b);
+  async function confirm() {
+    if (!decision || busy) return;
+    setBusy(true);
+    try {
+      const updated = await decideRental(b._id,b.updatedAt,decision);
+      onChange({...b,...updated});
+      toast.success(approving ? "Booking approved." : "Booking rejected and marked cancelled.");
+      close();
+    } catch (err) {
+      setError((axios.isAxiosError(err) && err.response?.data?.message) || "Could not verify the decision. Refresh before retrying.");
+      setBusy(false);
+    }
+  }
+  const details = [
+    ["Customer",b.user?.name],["Email",b.user?.email],["Dealer",b.dealer?.name],["Dealer email",b.dealer?.email],
+    ["Pickup",b.pickup],["Insurance",b.insurance == null ? null : b.insurance ? "Requested" : "Not requested"],
+    ["Daily rate",b.dailyRate != null ? formatNaira(b.dailyRate) : null],
+    ["Rental subtotal",b.subtotal != null ? formatNaira(b.subtotal) : null],
+  ];
+  return <dialog ref={ref} aria-labelledby="rental-title" onCancel={e => { e.preventDefault(); if (!busy) close(); }}
+    className="m-auto max-h-[90dvh] w-[min(34rem,94vw)] rounded-2xl p-5 text-sm shadow-xl backdrop:bg-black/40">
+    <div className="space-y-4 wrap-anywhere">
+      <header className="flex items-center justify-between gap-2">
+        <h2 id="rental-title" className="font-heading text-xl font-bold">{decision ? (approving ? "Approve booking?" : "Reject booking?") : "Booking details"}</h2>
+        <Button size="compact" variant="neutral" disabled={busy} aria-label="Close booking" onClick={close}><X size={18}/></Button>
+      </header>
+      <p className="text-xs text-gray-500">Booking ID · {b._id}</p>
+      <div className="space-y-2 rounded-xl bg-gray-50 p-4">
+        <p className="font-heading text-lg font-bold">{vehicle(b)} {b.car?.year}</p>
+        <Period b={b}/>
+        <RentalHandover row={b}/>
+    <div className="flex flex-wrap gap-3"><span>Booking <Badge value={rentalStage(b)}/></span><span>Payment <Badge value={b.paymentStatus}/></span></div>
+      </div>
+      <dl className="grid grid-cols-2 gap-3">{details.map(([title,value]) =>
+        <div key={title}><dt className="text-xs text-gray-500">{title}</dt><dd className="font-medium">{value || "Unavailable"}</dd></div>)}</dl>
+      {b.note && <p className="whitespace-pre-line rounded-lg bg-gray-50 p-3">{b.note}</p>}
+      {error ? <div role="alert" className="space-y-3 text-red-700"><p>{error}</p><Button size="sm" variant="neutral" onClick={refresh}>Refresh rentals</Button></div> :
+        decision ? <>
+          <p role="status" className="rounded-lg bg-amber-50 p-3">{approving ? "Approve these dates for this customer? Payment will remain pending." :
+            "This will mark the booking as cancelled and release these dates. This action cannot be undone here."}</p>
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button variant="neutral" size="sm" disabled={busy} onClick={() => setDecision(undefined)}>Back</Button>
+            <Button key={decision} size="sm" disabled={busy} variant={approving ? "primary" : "neutral"} className={approving ? "" : "text-red-700"} onClick={confirm}>
+              {busy ? "Saving…" : approving ? "Confirm approval" : "Confirm rejection"}
+            </Button>
+          </div>
+        </> : canDecide(b) && <>
+          {reason && <p className="text-amber-900">Approval unavailable. {reason}</p>}
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button size="sm" variant="neutral" className="text-red-700" onClick={() => setDecision("reject")}>Reject booking</Button>
+            <Button size="sm" disabled={!!reason} onClick={() => setDecision("approve")}>Approve booking</Button>
+          </div>
+        </>}
+    </div>
+  </dialog>;
+}
+
+export default function BookingsTable({bookings,onChange,refresh}: Props) {
+  const [selected,setSelected] = useState<Selection>();
+  useEffect(() => {
+    function dismiss(event: Event) {
+      const menu = document.querySelector<HTMLElement>("[data-rental-actions]:popover-open");
+      if (event.target !== menu) menu?.hidePopover();
+    }
+    document.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    return () => {
+      document.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
     };
-
-    const getRentalDays = (startDate: string, endDate: string) => {
-        const start = new Date(startDate).getTime();
-        const end = new Date(endDate).getTime();
-
-        return Math.max(1,
-            Math.ceil((end - start) / (1000 * 60 * 60 * 24))
-        );
-    };
-
-    return (
-        <div className="mt-4 rounded-xl border border-gray-200 bg-white shadow-sm">
-
-            {/* ================================================= */}
-            {/* DESKTOP TABLE */}
-            {/* ================================================= */}
-
-            <div className="hidden lg:block">
-                <div className="overflow-x-auto">
-                    <table className="w-full border-collapse">
-                        <thead className="bg-gray-50">
-                            <tr className="text-left text-sm font-semibold text-gray-600">
-                                <th className="w-[24%] border border-gray-200 px-5 py-4">
-                                    Customer
-                                </th>
-
-                                <th className="w-[24%] border border-gray-200 px-5 py-4">
-                                    Vehicle
-                                </th>
-
-                                <th className="w-[20%] border border-gray-200 px-5 py-4">
-                                    Rental Period
-                                </th>
-
-                                <th className="hidden w-[12%] border border-gray-200 px-5 py-4 xl:table-cell">
-                                    Status
-                                </th>
-
-                                <th className="hidden w-[12%] border border-gray-200 px-5 py-4 xl:table-cell">
-                                    Payment
-                                </th>
-
-                                <th className="w-18 border border-gray-200 px-4 py-4 text-center">
-                                    Actions
-                                </th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {bookings.length > 0 ? (
-                                bookings.map((booking) => (
-                                    <tr
-                                        key={booking._id}
-                                        className="transition-colors hover:bg-gray-50"
-                                    >
-                                        {/* Customer */}
-                                        <td className="border border-gray-200 px-5 py-4">
-                                            <div className="flex items-center gap-3">
-                                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-700">
-                                                    {booking.user?.name
-                                                        ?.charAt(0)
-                                                        .toUpperCase() ?? "U"}
-                                                </div>
-
-                                                <div className="min-w-0">
-                                                    <p className="truncate font-semibold text-gray-900">
-                                                        {booking.user?.name ??
-                                                            "Unknown User"}
-                                                    </p>
-
-                                                    <p
-                                                        className="mt-1 max-w-48 truncate text-xs text-gray-500"
-                                                        title={
-                                                            booking.user?.email
-                                                        }
-                                                    >
-                                                        {booking.user?.email ??
-                                                            "No email"}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </td>
-
-                                        {/* Vehicle */}
-                                        <td className="border border-gray-200 px-5 py-4">
-                                            {booking.car ? (
-                                                <div className="flex items-center gap-3">
-                                                    {booking.car.images?.[0]
-                                                        ?.url ? (
-                                                        <img
-                                                            src={
-                                                                booking.car
-                                                                    .images[0]
-                                                                    .url
-                                                            }
-                                                            alt={`${booking.car.brand} ${booking.car.model}`}
-                                                            className="h-12 w-16 rounded-lg object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div className="flex h-12 w-16 items-center justify-center rounded-lg bg-gray-100 text-xs text-gray-400">
-                                                            No Image
-                                                        </div>
-                                                    )}
-
-                                                    <div className="min-w-0">
-                                                        <p className="truncate font-semibold text-gray-900">
-                                                            {booking.car.brand}{" "}
-                                                            {booking.car.model}
-                                                        </p>
-
-                                                        <p className="mt-1 text-xs text-gray-500">
-                                                            {booking.car.year} •
-                                                            ID:{" "}
-                                                            {booking.car._id.slice(
-                                                                -6
-                                                            )}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <span className="text-sm text-gray-500">
-                                                    Vehicle unavailable
-                                                </span>
-                                            )}
-                                        </td>
-
-                                        {/* Rental Period */}
-                                        <td className="border border-gray-200 px-5 py-4">
-                                            <div>
-                                                <p className="text-sm font-semibold text-gray-800">
-                                                    {formatDate(booking.startDate)}
-                                                    <span className="mx-2 text-gray-400">→</span>
-                                                    {formatDate(booking.endDate)}
-                                                </p>
-
-                                                <p className="mt-1 text-xs text-gray-500">
-                                                    {getRentalDays(booking.startDate, booking.endDate)}{" "}
-                                                    {getRentalDays(booking.startDate, booking.endDate) === 1
-                                                        ? "day"
-                                                        : "days"}{" "}
-                                                    rental
-                                                </p>
-                                            </div>
-                                        </td>
-
-
-                                        {/* Status */}
-                                        <td className="hidden border border-gray-200 px-5 py-4 xl:table-cell">
-                                            <span
-                                                className={`inline-flex rounded-full px-3 py-1 text-xs font-medium capitalize ${statusColors[
-                                                    booking.status
-                                                ] ??
-                                                    "bg-gray-100 text-gray-700"
-                                                    }`}
-                                            >
-                                                {booking.status}
-                                            </span>
-                                        </td>
-
-                                        {/* Payment */}
-                                        <td className="hidden border border-gray-200 px-5 py-4 xl:table-cell">
-                                            <span
-                                                className={`inline-flex rounded-full px-3 py-1 text-xs font-medium capitalize ${paymentColors[
-                                                    booking.paymentStatus
-                                                ] ??
-                                                    "bg-gray-100 text-gray-700"
-                                                    }`}
-                                            >
-                                                {booking.paymentStatus}
-                                            </span>
-                                        </td>
-
-                                        {/* Actions */}
-                                        <td className="relative border border-gray-200 px-4 py-4">
-                                            <div className="flex justify-center">
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        toggleMenu(
-                                                            booking._id
-                                                        )
-                                                    }
-                                                    className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 hover:text-gray-900"
-                                                    title="More Actions"
-                                                >
-                                                    <MoreVertical size={18} />
-                                                </button>
-
-                                                {openMenu === booking._id && (
-                                                    <div
-                                                        onClick={(e) =>
-                                                            e.stopPropagation()
-                                                        }
-                                                        className="absolute right-4 top-12 z-50 w-48 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg"
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                setOpenMenu(
-                                                                    null
-                                                                )
-                                                            }
-                                                            className="flex w-full items-center gap-3 px-4 py-3 text-sm transition hover:bg-gray-50"
-                                                        >
-                                                            <Eye size={16} />
-                                                            View Booking
-                                                        </button>
-
-                                                        {booking.status ===
-                                                            "pending" && (
-                                                                <>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            setOpenMenu(
-                                                                                null
-                                                                            )
-                                                                        }
-                                                                        className="flex w-full items-center gap-3 px-4 py-3 text-sm text-green-600 transition hover:bg-green-50"
-                                                                    >
-                                                                        <CheckCircle
-                                                                            size={
-                                                                                16
-                                                                            }
-                                                                        />
-                                                                        Approve
-                                                                        Booking
-                                                                    </button>
-
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            setOpenMenu(
-                                                                                null
-                                                                            )
-                                                                        }
-                                                                        className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 transition hover:bg-red-50"
-                                                                    >
-                                                                        <XCircle
-                                                                            size={
-                                                                                16
-                                                                            }
-                                                                        />
-                                                                        Reject
-                                                                        Booking
-                                                                    </button>
-                                                                </>
-                                                            )}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td
-                                        colSpan={6}
-                                        className="py-12 text-center text-gray-500"
-                                    >
-                                        No bookings found.
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
+  }, []);
+  const columns = ["Customer","Vehicle","Rental period","Status","Payment","Actions"];
+  return <>
+    <table className="block w-full table-fixed text-left text-sm xl:table xl:overflow-hidden xl:rounded-xl xl:shadow-sm xl:ring-1 xl:ring-gray-200">
+      <caption className="sr-only">Vehicle rental bookings</caption>
+      <thead className="hidden bg-gray-50 text-gray-600 xl:table-header-group"><tr>
+        {columns.map((title,i) => <th key={title} scope="col" className="px-3 py-4 font-semibold" style={{width:[23,23,21,12,13,8][i]+"%"}}>{title}</th>)}
+      </tr></thead>
+      <tbody className="grid gap-4 md:grid-cols-2 xl:table-row-group">
+        {bookings.map(b => <tr key={b._id} className="relative grid min-w-0 grid-cols-2 items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm wrap-anywhere hover:bg-gray-50 xl:table-row xl:border-x-0 xl:shadow-none xl:[&>td]:px-3 xl:[&>td]:py-4">
+          <td className="col-span-2 pr-12">
+            <p className="font-semibold">{b.user?.name || "Customer unavailable"}</p>
+            <p className="text-xs text-gray-600">{b.user?.email}</p>
+            <p className="mt-1 text-xs text-gray-500">#{b._id.slice(-8)}</p>
+          </td>
+          <td className="col-span-2">
+            <div className="flex items-center gap-2">
+              {b.car?.images?.[0]?.url ? <img loading="lazy" alt="" src={b.car.images[0].url} className="h-11 w-14 shrink-0 rounded-lg object-cover"/> : <Car size={22} className="shrink-0 text-gray-400"/>}
+              <div><p className="font-semibold">{vehicle(b)}</p><p className="text-xs text-gray-500">{[b.car?.year,b.car?.type].filter(Boolean).join(" · ")}</p></div>
             </div>
-
-            {/* ================================================= */}
-            {/* MOBILE / TABLET CARDS */}
-            {/* ================================================= */}
-
-            <div className="space-y-3 p-3 sm:p-4 lg:hidden">
-                {bookings.length > 0 ? (
-                    bookings.map((booking) => (
-                        <div
-                            key={booking._id}
-                            className="relative rounded-xl border border-gray-200 bg-white p-4 transition hover:border-gray-300"
-                        >
-                            {/* Top section */}
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-100 font-semibold text-blue-700">
-                                        {booking.user?.name
-                                            ?.charAt(0)
-                                            .toUpperCase() ?? "U"}
-                                    </div>
-
-                                    <div className="min-w-0">
-                                        <p className="truncate font-semibold text-gray-900">
-                                            {booking.user?.name ??
-                                                "Unknown User"}
-                                        </p>
-
-                                        <p className="mt-1 truncate text-xs text-gray-500">
-                                            {booking.user?.email ?? "No email"}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {/* Mobile actions */}
-                                <div className="relative shrink-0">
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            toggleMenu(booking._id)
-                                        }
-                                        className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
-                                        title="More Actions"
-                                    >
-                                        <MoreVertical size={18} />
-                                    </button>
-
-                                    {openMenu === booking._id && (
-                                        <div
-                                            onClick={(e) =>
-                                                e.stopPropagation()
-                                            }
-                                            className="absolute right-0 top-10 z-50 w-48 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg"
-                                        >
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    setOpenMenu(null)
-                                                }
-                                                className="flex w-full items-center gap-3 px-4 py-3 text-sm hover:bg-gray-50"
-                                            >
-                                                <Eye size={16} />
-                                                View Booking
-                                            </button>
-
-                                            {booking.status === "pending" && (
-                                                <>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setOpenMenu(null)
-                                                        }
-                                                        className="flex w-full items-center gap-3 px-4 py-3 text-sm text-green-600 hover:bg-green-50"
-                                                    >
-                                                        <CheckCircle size={16} />
-                                                        Approve Booking
-                                                    </button>
-
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setOpenMenu(null)
-                                                        }
-                                                        className="flex w-full items-center gap-3 px-4 py-3 text-sm text-red-600 hover:bg-red-50"
-                                                    >
-                                                        <XCircle size={16} />
-                                                        Reject Booking
-                                                    </button>
-                                                </>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Vehicle */}
-                            <div className="mt-4 border-t border-gray-100 pt-4">
-                                {booking.car ? (
-                                    <div className="flex items-center gap-3">
-                                        {booking.car.images?.[0]?.url ? (
-                                            <img
-                                                src={
-                                                    booking.car.images[0].url
-                                                }
-                                                alt={`${booking.car.brand} ${booking.car.model}`}
-                                                className="h-14 w-20 rounded-lg object-cover"
-                                            />
-                                        ) : (
-                                            <div className="flex h-14 w-20 items-center justify-center rounded-lg bg-gray-100 text-xs text-gray-400">
-                                                No Image
-                                            </div>
-                                        )}
-
-                                        <div>
-                                            <p className="font-semibold text-gray-900">
-                                                {booking.car.brand}{" "}
-                                                {booking.car.model}
-                                            </p>
-
-                                            <p className="mt-1 text-sm text-gray-500">
-                                                {booking.car.year}
-                                            </p>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <p className="text-sm text-gray-500">
-                                        Vehicle unavailable
-                                    </p>
-                                )}
-                            </div>
-
-                            {/* Rental period */}
-                            <div className="mt-4 border-t border-gray-100 pt-4">
-                                <p className="text-xs text-gray-500">
-                                    Rental Period
-                                </p>
-
-                                <p className="mt-1 text-sm font-medium text-gray-700">
-                                    {formatDate(booking.startDate)} —{" "}
-                                    {formatDate(booking.endDate)}
-                                </p>
-                            </div>
-
-                            {/* Bottom information */}
-                            <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4">
-                                <div>
-                                    <p className="text-xs text-gray-500">
-                                        Status
-                                    </p>
-
-                                    <span
-                                        className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusColors[booking.status] ??
-                                            "bg-gray-100 text-gray-700"
-                                            }`}
-                                    >
-                                        {booking.status}
-                                    </span>
-                                </div>
-
-                                <div className="text-right">
-                                    <p className="text-xs text-gray-500">
-                                        Payment
-                                    </p>
-
-                                    <span
-                                        className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${paymentColors[
-                                            booking.paymentStatus
-                                        ] ??
-                                            "bg-gray-100 text-gray-700"
-                                            }`}
-                                    >
-                                        {booking.paymentStatus}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    ))
-                ) : (
-                    <div className="py-12 text-center text-gray-500">
-                        No bookings found.
-                    </div>
-                )}
-            </div>
-        </div>
-    );
-};
-
-export default BookingsTable;
+          </td>
+          <td className="col-span-2"><Period b={b}/></td>
+          <td><p className="mb-1 text-xs text-gray-500 xl:hidden">Status</p><Badge value={rentalStage(b)}/></td>
+          <td><p className="mb-1 text-xs text-gray-500 xl:hidden">Payment</p><Badge value={b.paymentStatus}/></td>
+          <td className="absolute right-2 top-2 text-center xl:static">
+            <RentalActions b={b} open={setSelected}/>
+          </td>
+        </tr>)}
+      </tbody>
+    </table>
+    {selected && <RentalDialog {...selected} onChange={onChange} close={() => setSelected(undefined)} refresh={refresh}/>}
+  </>;
+}
