@@ -5,7 +5,7 @@ import { getUsers } from "../../services/adminServices";
 import StatCard from "../../components/ui/StatCard";
 import DatePicker from "react-datepicker";
 import UsersTable from "../../components/admin/UsersTable";
-import PageLoader from "../../components/common/PageLoader";
+import { FilterBarSkeleton, HeaderSkeleton, LoadingRegion, StatCardsSkeleton, TableSkeleton } from "../../components/common/PageSkeletons";
 import { Link, useOutletContext } from "react-router-dom";
 
 import UserDialog, { type UserDialogState } from "../../components/admin/UserDialog";
@@ -18,7 +18,13 @@ export interface User {
   email: string;
   role: "customer" | "dealer" | "admin";
   phone: string;
+  profileImage?: string;
+  /** Dealers: details from sign-up, shown for approval review. */
+  businessName?: string;
+  location?: string;
   status: "active" | "pending" | "inactive" | "banned";
+  updatedAt?: string;
+  dealerReview?: {decision?:string; reason?:string; at?:string};
   joinedDate: string;
 }
 
@@ -81,10 +87,12 @@ const Users = () => {
 
   if (loading) {
     return (
-      <PageLoader
-        title="Loading Users"
-        description="Fetching user accounts..."
-      />
+      <LoadingRegion label="Loading users…" className="space-y-6">
+        <HeaderSkeleton title={<h2 className="text-2xl font-heading font-semibold text-gray-900">Users</h2>} />
+        <StatCardsSkeleton />
+        <FilterBarSkeleton fields={3} />
+        <TableSkeleton rows={8} columns={6} />
+      </LoadingRegion>
     )
   }
 
