@@ -24,7 +24,7 @@ const Sidebar = ({ isOpen, onClose }: SidebarProps) => {
                 />
             )}
             <aside
-                className={`fixed inset-y-0 left-0 z-50 flex h-screen w-72 flex-col border-r border-gray-200 bg-white
+                className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-72 flex-col border-r border-gray-200 bg-white
                     transition-transform duration-300
                     lg:static lg:translate-x-0
                     ${isOpen ? "translate-x-0" : "-translate-x-full"}
