@@ -36,6 +36,11 @@ const LoginForm = () => {
       });
       toast.success("Login successful");
     } catch (err) {
+      // A dealer awaiting approval gets the status page rather than an error.
+      if (axios.isAxiosError(err) && err.response?.data?.code === "PENDING_APPROVAL") {
+        navigate("/pending-approval", { state: { from: "login", email: email.trim() } });
+        return;
+      }
       setError(axios.isAxiosError(err)
         ? err.response?.data?.message || "Unable to sign in. Check your connection and try again."
         : "Unable to save your session. Check your browser settings.");
