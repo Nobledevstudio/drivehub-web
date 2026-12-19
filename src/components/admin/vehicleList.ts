@@ -5,7 +5,8 @@ export const approvals = ["pending", "approved", "rejected"] as const;
 
 export const carName = (car: CarItem) => [car.brand, car.model].filter(Boolean).join(" ") || "Unnamed vehicle";
 export const isActive = (car: CarItem) => car.approvalStatus === "approved" && car.status !== "sold";
-export const isPublic = (car: CarItem) => car.approvalStatus === "approved" && car.status === "available";
+import { hasRentalCalendar } from "../../utils/rental";
+export const isPublic = (car: CarItem) => car.approvalStatus === "approved" && (car.status === "available" || hasRentalCalendar(car));
 export const shortDate = (value: string) => Number.isNaN(Date.parse(value)) ? "Unknown" :
   new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
