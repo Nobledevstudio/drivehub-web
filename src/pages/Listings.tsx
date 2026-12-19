@@ -99,7 +99,7 @@ const Listings = () => {
             {/* RESULTS HEADER */}
             <div className="flex items-center justify-between gap-4 py-5">
                 <p className="text-sm text-gray-600 font-sans" aria-live="polite">
-                    {firstLoad ? "Loading cars…" : (
+                    {firstLoad ? <span className="block h-4 w-20 rounded-md bg-gray-200 animate-pulse" aria-hidden="true" /> : (
                         <><span className="font-semibold text-gray-900">{total.toLocaleString()}</span> {total === 1 ? "car" : "cars"}</>
                     )}
                 </p>
@@ -121,7 +121,7 @@ const Listings = () => {
 
             {/* RESULTS */}
             {firstLoad ? (
-                <CarGridSkeleton count={8} />
+                <CarGridSkeleton count={8} label="Loading cars" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6" />
             ) : error ? (
                 <div role="alert" className="py-16 text-center border border-dashed border-gray-200 rounded-2xl">
                     <p className="text-gray-800 font-medium mb-1">We couldn't load cars</p>
