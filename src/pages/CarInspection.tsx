@@ -9,6 +9,8 @@ import type { CarItem } from "../data/carData";
 import { formatNaira } from "../utils/carFilters";
 import Button from "../components/ui/Button";
 import CarLoadFallback from "../components/CarLoadFallback";
+import { InspectionFormSkeleton, InspectionSkeleton } from "../components/CarFlowSkeletons";
+import { LoadingRegion } from "../components/common/PageSkeletons";
 import CarImageGallery from "../components/CarImageGallery";
 
 const field = "mt-1 block min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 font-normal focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-300";
@@ -85,7 +87,7 @@ function InspectionForm({car}: {car: CarItem}) {
     <p>Could not check your existing requests.</p>
     <Button size="sm" onClick={() => {setFailed(false); setAttempt(n => n + 1);}}>Retry</Button>
   </div>;
-  if (existing === undefined) return <p role="status">Checking inspection requests…</p>;
+  if (existing === undefined) return <LoadingRegion label="Checking inspection requests"><InspectionFormSkeleton/></LoadingRegion>;
   if (existing) return <div className="space-y-4">
     <h2 className="font-heading text-xl font-semibold">Inspection {existing.status}</h2>
     <p>You already have an open request for this vehicle.</p>
@@ -151,7 +153,7 @@ function InspectionForm({car}: {car: CarItem}) {
 export default function CarInspection() {
   const {id} = useParams();
   const {car, state, reload} = useCar(id);
-  if (state !== "ready" || !car) return <CarLoadFallback state={state === "ready" ? "not-found" : state} onRetry={reload}/>;
+  if (state !== "ready" || !car) return <CarLoadFallback state={state === "ready" ? "not-found" : state} onRetry={reload} skeleton={<InspectionSkeleton/>}/>;
   return <section className="mx-auto max-w-7xl space-y-5 px-4 py-6 wrap-anywhere sm:py-10">
     <Link className="inline-flex items-center gap-2 text-sm hover:underline" to={"/car/" + car._id}><ArrowLeft size={16}/>Back to vehicle</Link>
     <h1 className="font-heading text-2xl font-bold sm:text-3xl">Request inspection</h1>
