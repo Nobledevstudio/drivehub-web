@@ -30,6 +30,8 @@ export interface CarItem {
     phone?: string;
   };
   status: "available" | "reserved" | "rented" | "sold";
+  rentalPeriods?: { start: string; end: string }[];
+  awaitingReturn?: boolean;
   approvalStatus: "pending" | "approved" | "rejected";
   createdAt: string;
   updatedAt: string;
