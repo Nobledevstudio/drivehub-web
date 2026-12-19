@@ -1,5 +1,6 @@
-import DealerDashboard from "./DealerDashboard";
+import PaymentCenter from "../Payments";
+import DealerRecords from "./DealerRecords";
 
 export default function DealerPayments() {
-  return <DealerDashboard page="payments" />;
+  return <PaymentCenter><DealerRecords payments/></PaymentCenter>;
 }
