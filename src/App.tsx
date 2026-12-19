@@ -41,6 +41,7 @@ import CustomerProfile from "./pages/customer/CustomerProfile";
 import CustomerPurchases from "./pages/customer/CustomerPurchases";
 import CustomerRentals from "./pages/customer/CustomerRentals";
 import CustomerPayments from "./pages/customer/CustomerPayments";
+import PaymentCallback from "./pages/customer/PaymentCallback";
 import CustomerInspections from "./pages/customer/CustomerInspections";
 
 
@@ -124,6 +125,7 @@ const App = () => {
           <Route path="rentals" element={<CustomerRentals />} />
           <Route path="purchases" element={<CustomerPurchases />} />
           <Route path="payments" element={<CustomerPayments />} />
+          <Route path="payments/callback" element={<PaymentCallback />} />
           <Route path="inspections" element={<CustomerInspections />} />
           <Route path="profile" element={<CustomerProfile />} />
         </Route>
