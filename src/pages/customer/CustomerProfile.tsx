@@ -1,9 +1,6 @@
+import AccountSettings from "../account/AccountSettings";
 
-
-const CustomerProfile = () => {
-  return (
-    <div>CustomerProfile</div>
-  )
+/** Shared account page; see pages/account/AccountSettings.tsx. */
+export default function CustomerProfile() {
+  return <AccountSettings />;
 }
-
-export default CustomerProfile
