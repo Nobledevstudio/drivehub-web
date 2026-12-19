@@ -1,9 +1,9 @@
-import { saveSession } from "../../services/authServices";
+import { saveSession, type SessionUser } from "../../services/authServices";
 import Button from "../ui/Button";
 import { Link, useNavigate } from "react-router-dom"
 import RoleSelect from "../RoleSelect"
-import { EyeIcon, EyeOffIcon, LockIcon, MailIcon, User } from "lucide-react"
-import { useState } from "react";
+import { Building2, EyeIcon, EyeOffIcon, LockIcon, MailIcon, MapPin, Phone, User } from "lucide-react"
+import { useState, type ChangeEvent } from "react";
 import { assets } from "../../assets/asset";
 import axios from "axios";
 import { api } from "../../services/api";
@@ -11,14 +11,8 @@ import toast from "react-hot-toast";
 
 export interface RegisterResponse {
   success: boolean;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    role: "customer" | "admin" | "dealer";
-    isApproved: boolean;
-  };
-  token: string;
+  user: SessionUser;
+  token?: string;
 }
 
 type RegisterFormData = {
@@ -28,6 +22,10 @@ type RegisterFormData = {
   role: string
 }
 
+type DealerDetails = { businessName: string; phone: string; location: string };
+
+
+const inputClass = "w-full pl-10 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400";
 
 const SignUpForm = () => {
 
@@ -36,37 +34,51 @@ const SignUpForm = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<"customer" | "dealer" | "">("");
+  const [busy, setBusy] = useState(false);
+  // Dealers sign up in two steps (account, then business) to keep each screen short. Customers have one.
+  const [step, setStep] = useState<1 | 2>(1);
+  const twoStep = role === "dealer";
+  // Kept if someone switches role back and forth; only sent for dealer sign-ups.
+  const [dealer, setDealer] = useState<DealerDetails>({ businessName: "", phone: "", location: "" });
+  const setDealerField = (field: keyof DealerDetails) => (e: ChangeEvent<HTMLInputElement>) =>
+    setDealer((current) => ({ ...current, [field]: e.target.value }));
 
   const navigate = useNavigate()
 
 
   const handleRegister = async (formData: RegisterFormData) => {
+    if (busy) return;
+    if (!formData.role) {
+      toast.error("Please select an account type");
+      return;
+    }
+
+    setBusy(true);
     try {
-
-
-      if (!role) {
-        toast.error("Please select an account type");
-        return;
-      }
-
       const res = await api.post<RegisterResponse>('/auth/register', {
-        name: formData.name,
-        email: formData.email,
+        name: formData.name.trim(),
+        email: formData.email.trim(),
         password: formData.password,
-        role: formData.role
+        role: formData.role,
+        ...(formData.role === "dealer" && {
+          businessName: dealer.businessName.trim(),
+          phone: dealer.phone.trim(),
+          location: dealer.location.trim(),
+        }),
       })
 
       const { user, token } = res.data
 
-
-      if (!user.isApproved) {
-        navigate("/pending-approval");
+      // Dealers wait for an admin; customers go straight in.
+      if (user.role === "dealer" && !user.isApproved) {
+        navigate("/pending-approval", {
+          state: { from: "signup", name: user.name, email: user.email, businessName: user.businessName, phone: user.phone, location: user.location },
+        });
         return;
       }
 
+      if (!token) throw new Error("Please sign in to continue.");
       saveSession({ user, token }, true)
-
-      //ROLE ROUTING
 
       const routes: Record<string, string> = {
         dealer: "/dealer/dashboard",
@@ -80,18 +92,20 @@ const SignUpForm = () => {
 
     } catch (error: unknown) {
       if (axios.isAxiosError(error)) {
-        console.log(error.response?.data)
-        toast.error(error.response?.data.message || 'Registration Failed')
+        const message: string = error.response?.data?.message || "Registration failed. Please try again.";
+        toast.error(message)
+        // Email and password problems are fixed on step 1; business problems stay on step 2.
+        if (formData.role === "dealer" && !/business|phone/i.test(message)) setStep(1);
       }
       else {
-        console.log(error);
+        console.error(error);
         toast.error("Something went wrong");
       }
+    } finally {
+      setBusy(false);
     }
 
   }
-
-
 
 
   return (
@@ -111,113 +125,162 @@ const SignUpForm = () => {
       <p className="text-gray-600 text-sm mt-1">
         Join DriveHub in a few easy steps
       </p>
-      <RoleSelect role={role} setRole={setRole} />
 
       {/* Form */}
       <form onSubmit={(e) => {
         e.preventDefault();
-        handleRegister({
-          name,
-          email,
-          password,
-          role
-        })
+        if (twoStep && step === 1) { setStep(2); return; } // the browser has checked step 1's required fields
+        handleRegister({ name, email, password, role })
       }}
+        className="mt-2 space-y-2">
 
-        className="mt-4 space-y-2">
-        {/* Full Name */}
-        <div className="flex flex-col mt-1.5">
-          <label htmlFor="email" className="text-sm font-medium">
-            FullName
+        {twoStep && (
+          <p className="pt-2 text-xs font-medium uppercase tracking-wide text-brand-text" aria-live="polite">
+            Step {step} of 2 · {step === 1 ? "Your account" : "Your business"}
+          </p>
+        )}
+
+        {step === 1 && <>
+        <RoleSelect role={role} setRole={setRole} />
+
+        {/* Full name */}
+        <div className="flex flex-col pt-2">
+          <label htmlFor="signup-name" className="text-sm font-medium">
+            Full name
           </label>
 
           <div className="relative mt-1">
-            <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+            <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} aria-hidden="true" />
             <input
-              id="name"
-              type="name"
+              id="signup-name"
+              type="text"
+              autoComplete="name"
+              maxLength={80}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Enter your full name"
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className={inputClass}
               required
             />
           </div>
         </div>
-        <div className="flex flex-col mt-1.5">
-          <label htmlFor="email" className="text-sm font-medium">
+
+        {/* Email */}
+        <div className="flex flex-col pt-1">
+          <label htmlFor="signup-email" className="text-sm font-medium">
             Email address
           </label>
 
           <div className="relative mt-1">
-            <MailIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+            <MailIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} aria-hidden="true" />
             <input
-              id="email"
+              id="signup-email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your email"
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className={inputClass}
               required
             />
           </div>
         </div>
 
         {/* Password */}
-        <div className="flex flex-col">
-          <label htmlFor="password" className="text-sm font-medium">
+        <div className="flex flex-col pt-1">
+          <label htmlFor="signup-password" className="text-sm font-medium">
             Password
           </label>
 
           <div className="relative mt-1">
-            <LockIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+            <LockIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} aria-hidden="true" />
             <input
-              id="password"
+              id="signup-password"
               type={passwordVisible ? "text" : "password"}
-              placeholder="Enter your password"
+              autoComplete="new-password"
+              minLength={6}
+              maxLength={72}
+              aria-describedby="signup-password-hint"
+              placeholder="Create a password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className="w-full pl-10 pr-11 py-2 border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400"
               required
             />
             <button
               type="button"
               onClick={() => setPasswordVisible(!passwordVisible)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+              aria-label={passwordVisible ? "Hide password" : "Show password"}
+              aria-pressed={passwordVisible}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
-              {passwordVisible ? (
-                <EyeIcon size={18} />
-              ) : (
-                <EyeOffIcon size={18} />
-              )}
+              {passwordVisible ? <EyeOffIcon size={18} /> : <EyeIcon size={18} />}
             </button>
           </div>
+          <p id="signup-password-hint" className="mt-1 text-xs text-gray-500">At least 6 characters.</p>
         </div>
+
+        </>}
+
+        {/* Dealer application details (step 2), reviewed by an admin before approval */}
+        {twoStep && step === 2 && (
+          <fieldset className="mt-3 space-y-3 rounded-md border border-amber-200 bg-amber-50/50 p-4">
+            <legend className="px-1 text-sm font-semibold">Business details</legend>
+            <p className="-mt-1 text-xs text-gray-600">An admin reviews these before approving your dealer account.</p>
+
+            <div className="flex flex-col">
+              <label htmlFor="signup-business" className="text-sm font-medium">Business name</label>
+              <div className="relative mt-1">
+                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} aria-hidden="true" />
+                <input id="signup-business" type="text" autoFocus autoComplete="organization" minLength={2} maxLength={100} required
+                  value={dealer.businessName} onChange={setDealerField("businessName")}
+                  placeholder="e.g. Obi Motors" className={`${inputClass} bg-white`} />
+              </div>
+            </div>
+
+            <div className="flex flex-col">
+              <label htmlFor="signup-phone" className="text-sm font-medium">Business phone</label>
+              <div className="relative mt-1">
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} aria-hidden="true" />
+                <input id="signup-phone" type="tel" autoComplete="tel" inputMode="tel" maxLength={20} required
+                  pattern="\+?[\d\s\-]{7,20}" title="Digits, spaces, dashes and an optional leading +"
+                  value={dealer.phone} onChange={setDealerField("phone")}
+                  placeholder="+234 801 234 5678" className={`${inputClass} bg-white`} />
+              </div>
+            </div>
+
+            <div className="flex flex-col">
+              <label htmlFor="signup-location" className="text-sm font-medium">Business location</label>
+              <div className="relative mt-1">
+                <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} aria-hidden="true" />
+                <input id="signup-location" type="text" autoComplete="address-level2" minLength={2} maxLength={100} required
+                  value={dealer.location} onChange={setDealerField("location")}
+                  placeholder="e.g. Ikeja, Lagos" className={`${inputClass} bg-white`} />
+              </div>
+            </div>
+          </fieldset>
+        )}
 
         {/* Submit */}
-        <Button type="submit" size="sm" fullWidth>
-          Sign Up
-        </Button>
-
-        {/* Divider */}
-        <div className="flex items-center gap-2 text-gray-400 text-sm">
-          <div className="flex-1 h-px bg-gray-200" />
-          or continue with
-          <div className="flex-1 h-px bg-gray-200" />
+        <div className="pt-2">
+          {twoStep && step === 1 ? (
+            <Button type="submit" size="sm" fullWidth>Continue</Button>
+          ) : (
+            <div className="flex gap-3">
+              {twoStep && (
+                <Button variant="neutral" size="sm" disabled={busy} onClick={() => setStep(1)}>Back</Button>
+              )}
+              <Button type="submit" size="sm" fullWidth disabled={busy}>
+                {busy ? "Creating account…" : "Sign Up"}
+              </Button>
+            </div>
+          )}
         </div>
 
-        {/* Google Button */}
-        <button
-          type="button"
-          className="w-full border border-gray-200 py-2 rounded-md hover:bg-gray-50 transition"
-        >
-          Continue with Google
-        </button>
-
-        {/* Signup */}
-        <p className="text-sm text-center mt-2">
-          Don&apos;t have an account?{" "}
-          <Link to="/login" className="text-amber-600 hover:underline">
+        {/* Sign in */}
+        <p className="text-sm text-center pt-2">
+          Already have an account?{" "}
+          <Link to="/login" className="font-medium text-brand-text hover:underline">
             Sign In
           </Link>
         </p>
