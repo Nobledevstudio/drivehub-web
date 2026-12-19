@@ -6,6 +6,7 @@ import Button from "../components/ui/Button";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useCar } from "../hooks/useCar";
 import CarLoadFallback from "../components/CarLoadFallback";
+import { ContactDealerSkeleton } from "../components/CarFlowSkeletons";
 import {
   BadgeDollarSign,
   Car,
@@ -43,6 +44,7 @@ const ContactDealer = () => {
       <CarLoadFallback
         state={state === "ready" ? "not-found" : state}
         onRetry={reload}
+        skeleton={<ContactDealerSkeleton />}
       />
     );
   }
